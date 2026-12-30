@@ -9,16 +9,14 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
@@ -30,18 +28,22 @@ import net.minecraft.world.phys.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
 
 public class ExampleModClient implements ClientModInitializer {
-    static final String[][] TABS = {
-        {"Плашка", "Координаты", "Target HUD", "Броня", "Эффекты", "Пинг",
-            "Клавиши"},
-        {"Хитмаркер", "Прицел", "Частицы", "Круги прыжка"},
-        {"Мало HP", "Прочность", "Точка смерти"}};
-    static final int[] START = {0, 7, 11};
-    static final String[] TAB_NAMES = {"HUD", "PvP", "PvE", "Метки", "Цвет"};
     static final int[] COLORS = {0xFF9B5CFF, 0xFFFF5CC8, 0xFFFF4D5E,
         0xFF4DFF88, 0xFF2EE6E6, 0xFF4D8BFF};
     static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD,
         EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
         EquipmentSlot.MAINHAND};
+
+    static final int[] SET_MOD = {14, 14, 10, 8, 8, 15, 15, 15, 16, 16, 16};
+    static final String[] SET_NAME = {"Вид", "Густота", "Размер", "Длина",
+        "Отступ", "Боссбар", "Таблица", "Эффекты", "Координаты", "Метки",
+        "Таблица"};
+    static final String[][] SET_OPT = {
+        {"Пыль", "Искры", "Сердца"}, {"Мало", "Средне", "Много"},
+        {"Малый", "Средний", "Большой"}, {"3", "4", "6"}, {"2", "4", "6"},
+        {"Виден", "Скрыт"}, {"Видна", "Скрыта"}, {"Видны", "Скрыты"},
+        {"Скрыть", "Видно"}, {"Скрыть", "Видно"}, {"Скрыть", "Видно"}};
+    static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0};
 
     record Mark(int x, int y, int z, String name, String place) {}
 
@@ -51,9 +53,14 @@ public class ExampleModClient implements ClientModInitializer {
     static int hitTicks = 0;
     static boolean wasGround = true;
     static boolean wasDead = false;
+    static double lastX, lastZ;
 
     static boolean on(int i) {
         return (enabled & (1 << i)) != 0;
+    }
+
+    static boolean streamer(int setting) {
+        return on(16) && set[setting] == 0;
     }
 
     static String place() {
@@ -76,12 +83,23 @@ public class ExampleModClient implements ClientModInitializer {
         save();
     }
 
+    static void hideable(Identifier id, java.util.function.BooleanSupplier hide) {
+        HudElementRegistry.replaceElement(id, original -> (g, t) -> {
+            if (!hide.getAsBoolean()) original.render(g, t);
+        });
+    }
+
     @Override
     public void onInitializeClient() {
         load();
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("limx", "hud"),
             (graphics, tickCounter) -> hud(graphics));
+        hideable(VanillaHudElements.BOSS_BAR, () -> on(15) && set[5] == 1);
+        hideable(VanillaHudElements.SCOREBOARD,
+            () -> (on(15) && set[6] == 1) || streamer(10));
+        hideable(VanillaHudElements.STATUS_EFFECTS,
+            () -> on(15) && set[7] == 1);
 
         KeyMapping.Category category = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath("limx", "main"));
@@ -90,7 +108,7 @@ public class ExampleModClient implements ClientModInitializer {
             GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            while (menu.consumeClick()) mc.setScreen(new Menu());
+            while (menu.consumeClick()) mc.setScreen(new LimxMenu());
             tick(mc);
         });
 
@@ -113,17 +131,33 @@ public class ExampleModClient implements ClientModInitializer {
     private void tick(Minecraft mc) {
         if (hitTicks > 0) hitTicks--;
         if (mc.player == null || mc.level == null) return;
+        double px = mc.player.getX();
+        double py = mc.player.getY();
+        double pz = mc.player.getZ();
+        var dust = new DustParticleOptions(accent & 0xFFFFFF, 1.0f);
+
+        if (on(14) && Math.hypot(px - lastX, pz - lastZ) > 0.05) {
+            int count = 1 << set[1];
+            for (int i = 0; i < count; i++) {
+                var type = set[0] == 0 ? dust
+                    : set[0] == 1 ? ParticleTypes.END_ROD : ParticleTypes.HEART;
+                mc.level.addParticle(type,
+                    px + (Math.random() - 0.5) * 0.4,
+                    py + 0.1 + Math.random() * 0.3,
+                    pz + (Math.random() - 0.5) * 0.4, 0, 0, 0);
+            }
+        }
+        lastX = px;
+        lastZ = pz;
 
         boolean ground = mc.player.onGround();
         if (on(10) && wasGround && !ground
                 && mc.player.getDeltaMovement().y > 0) {
-            var dust = new DustParticleOptions(accent & 0xFFFFFF, 1.0f);
+            double r = set[2] == 0 ? 0.6 : set[2] == 1 ? 0.8 : 1.2;
             for (int i = 0; i < 32; i++) {
                 double a = i * Math.PI / 16;
-                mc.level.addParticle(dust,
-                    mc.player.getX() + Math.cos(a) * 0.8,
-                    mc.player.getY() + 0.1,
-                    mc.player.getZ() + Math.sin(a) * 0.8, 0, 0, 0);
+                mc.level.addParticle(dust, px + Math.cos(a) * r, py + 0.1,
+                    pz + Math.sin(a) * r, 0, 0, 0);
             }
         }
         wasGround = ground;
@@ -152,7 +186,7 @@ public class ExampleModClient implements ClientModInitializer {
             line(g, s, 6, y);
             y += 22;
         }
-        if (on(1)) {
+        if (on(1) && !streamer(8)) {
             line(g, mc.player.getBlockX() + "  " + mc.player.getBlockY()
                 + "  " + mc.player.getBlockZ(), 6, y);
             y += 22;
@@ -197,10 +231,12 @@ public class ExampleModClient implements ClientModInitializer {
                 cy - 28, 0xFFFFC14D);
         }
         if (on(8)) {
-            g.fill(cx - 8, cy, cx - 4, cy + 1, accent);
-            g.fill(cx + 5, cy, cx + 9, cy + 1, accent);
-            g.fill(cx, cy - 8, cx + 1, cy - 4, accent);
-            g.fill(cx, cy + 5, cx + 1, cy + 9, accent);
+            int len = Integer.parseInt(SET_OPT[3][set[3]]);
+            int gap = Integer.parseInt(SET_OPT[4][set[4]]);
+            g.fill(cx - gap - len, cy, cx - gap, cy + 1, accent);
+            g.fill(cx + gap + 1, cy, cx + gap + len + 1, cy + 1, accent);
+            g.fill(cx, cy - gap - len, cx + 1, cy - gap, accent);
+            g.fill(cx, cy + gap + 1, cx + 1, cy + gap + len + 1, accent);
         }
         if (on(7) && hitTicks > 0) {
             for (int i = 5; i < 10; i++) {
@@ -218,8 +254,9 @@ public class ExampleModClient implements ClientModInitializer {
             float angle = (float) Math.toDegrees(Math.atan2(-dx, dz));
             float rel = Mth.wrapDegrees(angle - mc.player.getYRot());
             int mx = cx + (int) Mth.clamp(rel, -100, 100);
-            g.drawCenteredString(mc.font, "◆ " + m.name() + " "
-                + (int) Math.sqrt(dx * dx + dz * dz) + "м",
+            String dist = streamer(9) ? ""
+                : " " + (int) Math.sqrt(dx * dx + dz * dz) + "м";
+            g.drawCenteredString(mc.font, "◆ " + m.name() + dist,
                 mx, 8 + row * 11, accent);
             row++;
         }
@@ -236,7 +273,7 @@ public class ExampleModClient implements ClientModInitializer {
                 && hit.getEntity() instanceof LivingEntity target) {
             int x = cx + 14;
             int ty = cy + 14;
-            String name = target.getName().getString();
+            String name = on(16) ? "Цель" : target.getName().getString();
             int w = Math.max(120, mc.font.width(name) + 16);
             float hp = Math.min(1f, target.getHealth() / target.getMaxHealth());
             box(g, x, ty, w, 36, 0xC0121016);
@@ -249,15 +286,40 @@ public class ExampleModClient implements ClientModInitializer {
     }
 
     static void box(GuiGraphics g, int x, int y, int w, int h, int color) {
-        g.fill(x + 2, y, x + w - 2, y + h, color);
-        g.fill(x, y + 2, x + 2, y + h - 2, color);
-        g.fill(x + w - 2, y + 2, x + w, y + h - 2, color);
+        round(g, x, y, w, h, 5, color);
+    }
+
+    static void round(GuiGraphics g, float x, float y, float w, float h,
+            float radius, int color) {
+        float s = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        int px = Math.round(x * s), py = Math.round(y * s);
+        int pw = Math.round(w * s), ph = Math.round(h * s);
+        int r = Math.min(Math.round(radius * s), Math.min(pw, ph) / 2);
+        g.pose().pushMatrix();
+        g.pose().scale(1f / s, 1f / s);
+        g.fill(px, py + r, px + pw, py + ph - r, color);
+        for (int i = 0; i < r; i++) {
+            double dy = r - i - 0.5;
+            double dx = r - Math.sqrt(r * r - dy * dy);
+            int full = (int) Math.ceil(dx);
+            int alpha = (int) ((color >>> 24) * (full - dx));
+            int edge = (alpha << 24) | (color & 0xFFFFFF);
+            for (int row : new int[] {py + i, py + ph - 1 - i}) {
+                g.fill(px + full, row, px + pw - full, row + 1, color);
+                if (full > 0) {
+                    g.fill(px + full - 1, row, px + full, row + 1, edge);
+                    g.fill(px + pw - full, row, px + pw - full + 1, row + 1,
+                        edge);
+                }
+            }
+        }
+        g.pose().popMatrix();
     }
 
     static void line(GuiGraphics g, String s, int x, int y) {
         var font = Minecraft.getInstance().font;
         box(g, x, y, font.width(s) + 16, 18, 0xC0121016);
-        g.fill(x + 2, y + 3, x + 4, y + 15, accent);
+        round(g, x + 3, y + 4, 2, 10, 1, accent);
         g.drawString(font, s, x + 8, y + 5, 0xFFFFFFFF, true);
     }
 
@@ -280,6 +342,15 @@ public class ExampleModClient implements ClientModInitializer {
             System.out.println("LimX: настройки по умолчанию");
         }
         try {
+            String[] data = Files.readString(file("limx_set.txt")).trim().split(",");
+            for (int i = 0; i < Math.min(set.length, data.length); i++) {
+                int v = Integer.parseInt(data[i]);
+                if (v >= 0 && v < SET_OPT[i].length) set[i] = v;
+            }
+        } catch (Exception e) {
+            System.out.println("LimX: модули по умолчанию");
+        }
+        try {
             for (String s : Files.readAllLines(file("limx_marks.txt"))) {
                 String[] d = s.split(";", 5);
                 marks.add(new Mark(Integer.parseInt(d[0]),
@@ -293,119 +364,15 @@ public class ExampleModClient implements ClientModInitializer {
     static void save() {
         try {
             Files.writeString(file("limx2.txt"), accent + "," + enabled);
+            StringBuilder sb = new StringBuilder();
+            for (int v : set) sb.append(v).append(',');
+            Files.writeString(file("limx_set.txt"), sb.toString());
             Files.write(file("limx_marks.txt"), marks.stream()
                 .map(m -> m.x() + ";" + m.y() + ";" + m.z() + ";"
                     + m.name() + ";" + m.place())
                 .toList());
         } catch (Exception e) {
             System.out.println("LimX: не сохранено " + e);
-        }
-    }
-
-    static class Menu extends Screen {
-        private int tab = 0;
-
-        Menu() {
-            super(Component.literal("LimX"));
-        }
-
-        private int left() {
-            return width / 2 - 150;
-        }
-
-        private int top() {
-            return height / 2 - 83;
-        }
-
-        @Override
-        public void render(GuiGraphics g, int mx, int my, float delta) {
-            super.render(g, mx, my, delta);
-            int x = left(), y = top();
-            box(g, x, y, 300, 166, 0xF0100E14);
-            g.drawString(font, "LimX", x + 10, y + 11, accent, true);
-            for (int i = 0; i < TAB_NAMES.length; i++) {
-                key(g, TAB_NAMES[i], x + 40 + i * 51, y + 6, 49, tab == i);
-            }
-
-            if (tab < 3) {
-                for (int i = 0; i < TABS[tab].length; i++) {
-                    int bx = x + 10 + (i % 2) * 144;
-                    int by = y + 34 + (i / 2) * 32;
-                    boolean active = on(START[tab] + i);
-                    box(g, bx, by, 136, 26, 0xFF1C1923);
-                    g.drawString(font, TABS[tab][i], bx + 8, by + 9,
-                        0xFFFFFFFF, false);
-                    box(g, bx + 104, by + 8, 24, 10,
-                        active ? accent : 0xFF3A3545);
-                    int knob = active ? bx + 118 : bx + 106;
-                    g.fill(knob, by + 10, knob + 8, by + 16, 0xFFFFFFFF);
-                }
-            } else if (tab == 3) {
-                key(g, "+ Метка здесь", x + 10, y + 34, 280, false);
-                List<Mark> list = here();
-                for (int i = 0; i < Math.min(5, list.size()); i++) {
-                    Mark m = list.get(i);
-                    int by = y + 58 + i * 20;
-                    box(g, x + 10, by, 280, 18, 0xFF1C1923);
-                    g.drawString(font, m.name() + "  " + m.x() + " " + m.y()
-                        + " " + m.z(), x + 18, by + 5, 0xFFFFFFFF, false);
-                    g.drawString(font, "✕", x + 276, by + 5, 0xFFFF4D5E, false);
-                }
-            } else {
-                for (int i = 0; i < COLORS.length; i++) {
-                    int bx = x + 10 + (i % 2) * 144;
-                    int by = y + 34 + (i / 2) * 32;
-                    box(g, bx, by, 136, 26, COLORS[i]);
-                    if (accent == COLORS[i]) {
-                        g.drawCenteredString(font, "✔", bx + 68, by + 9,
-                            0xFFFFFFFF);
-                    }
-                }
-            }
-        }
-
-        private boolean inside(double mx, double my, int x, int y, int w, int h) {
-            return mx >= x && mx < x + w && my >= y && my < y + h;
-        }
-
-        @Override
-        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            double mx = event.x(), my = event.y();
-            int x = left(), y = top();
-            for (int i = 0; i < TAB_NAMES.length; i++) {
-                if (inside(mx, my, x + 40 + i * 51, y + 6, 49, 18)) {
-                    tab = i;
-                    return true;
-                }
-            }
-            if (tab == 3) {
-                List<Mark> list = here();
-                if (inside(mx, my, x + 10, y + 34, 280, 18) && list.size() < 5) {
-                    addMark("Метка " + (list.size() + 1));
-                }
-                for (int i = 0; i < Math.min(5, list.size()); i++) {
-                    if (inside(mx, my, x + 266, y + 58 + i * 20, 24, 18)) {
-                        marks.remove(list.get(i));
-                        save();
-                    }
-                }
-                return true;
-            }
-            int count = tab < 3 ? TABS[tab].length : COLORS.length;
-            for (int i = 0; i < count; i++) {
-                if (inside(mx, my, x + 10 + (i % 2) * 144,
-                        y + 34 + (i / 2) * 32, 136, 26)) {
-                    if (tab < 3) enabled ^= 1 << (START[tab] + i);
-                    else accent = COLORS[i];
-                    save();
-                }
-            }
-            return true;
-        }
-
-        @Override
-        public boolean isPauseScreen() {
-            return false;
         }
     }
 }
