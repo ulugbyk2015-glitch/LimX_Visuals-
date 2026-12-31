@@ -296,6 +296,7 @@ public class ExampleModClient implements ClientModInitializer {
         }
         if (on(4)) {
             for (MobEffectInstance e : mc.player.getActiveEffects()) {
+                if (nightAdded && e.getEffect().equals(MobEffects.NIGHT_VISION)) continue;
                 int sec = e.getDuration() / 20;
                 String time = e.isInfiniteDuration() ? "∞"
                     : String.format("%d:%02d", sec / 60, sec % 60);
