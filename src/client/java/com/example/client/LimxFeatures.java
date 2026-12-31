@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -45,7 +47,6 @@ final class LimxFeatures {
 
     private static final int[][] offset = new int[6][2];
     private static int dragging = -1;
-    private static boolean wasPressed = false;
     private static double lastX, lastY;
     private static final int[][] rects = new int[6][4];
 
@@ -55,6 +56,15 @@ final class LimxFeatures {
 
     static void init(KeyMapping.Category category) {
         loadFiles();
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (!(screen instanceof ChatScreen)) return;
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
+                event.button() != 0 || !startDrag(event.x(), event.y()));
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
+                stopDrag();
+                return true;
+            });
+        });
         reportKey = bind("LimX: Quick Report", GLFW.GLFW_KEY_H, category);
         int none = InputConstants.UNKNOWN.getValue();
         pearlKey = bind("LimX: Click Pearl", none, category);
@@ -200,40 +210,39 @@ final class LimxFeatures {
     // HUD dragging while the chat is open
     static void dragHud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
+        if (dragging < 0) return;
         if (!(mc.screen instanceof ChatScreen)) {
-            if (dragging >= 0) saveHud();
-            dragging = -1;
-            wasPressed = false;
+            stopDrag();
             return;
         }
         double mx = mc.mouseHandler.xpos() * g.guiWidth()
             / mc.getWindow().getScreenWidth();
         double my = mc.mouseHandler.ypos() * g.guiHeight()
             / mc.getWindow().getScreenHeight();
-        boolean pressed = mc.mouseHandler.isLeftPressed();
-        if (pressed && !wasPressed) {
-            for (int i = 0; i < rects.length; i++) {
-                int[] r = rects[i];
-                if (mx >= r[0] && mx < r[0] + r[2]
-                        && my >= r[1] && my < r[1] + r[3]) {
-                    dragging = i;
-                    lastX = mx;
-                    lastY = my;
-                }
+        int dx = (int) (mx - lastX), dy = (int) (my - lastY);
+        offset[dragging][0] += dx;
+        offset[dragging][1] += dy;
+        lastX += dx;
+        lastY += dy;
+    }
+
+    private static boolean startDrag(double mx, double my) {
+        for (int i = 0; i < rects.length; i++) {
+            int[] r = rects[i];
+            if (mx >= r[0] && mx < r[0] + r[2]
+                    && my >= r[1] && my < r[1] + r[3]) {
+                dragging = i;
+                lastX = mx;
+                lastY = my;
+                return true;
             }
         }
-        if (pressed && dragging >= 0) {
-            int dx = (int) (mx - lastX), dy = (int) (my - lastY);
-            offset[dragging][0] += dx;
-            offset[dragging][1] += dy;
-            lastX += dx;
-            lastY += dy;
-        }
-        if (!pressed && dragging >= 0) {
-            saveHud();
-            dragging = -1;
-        }
-        wasPressed = pressed;
+        return false;
+    }
+
+    private static void stopDrag() {
+        if (dragging >= 0) saveHud();
+        dragging = -1;
     }
 
     static void begin(GuiGraphics g, int id, int x, int y, int w, int h) {

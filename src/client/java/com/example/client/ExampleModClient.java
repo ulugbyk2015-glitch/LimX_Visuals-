@@ -409,7 +409,7 @@ public class ExampleModClient implements ClientModInitializer {
             String name = on(16) ? "Цель" : target.getName().getString();
             int w = Math.max(120, mc.font.width(name) + 16);
             float hp = Math.min(1f, target.getHealth() / target.getMaxHealth());
-            box(g, x, ty, w, 36, 0xC0121016);
+            box(g, x, ty, w, 36, 0xEC050506);
             g.drawString(mc.font, name, x + 8, ty + 7, 0xFFFFFFFF, true);
             g.drawString(mc.font, String.format("%.1f HP", target.getHealth()),
                 x + 8, ty + 18, 0xFFC9C3D6, true);
@@ -452,13 +452,13 @@ public class ExampleModClient implements ClientModInitializer {
 
     static void line(GuiGraphics g, String s, int x, int y) {
         var font = Minecraft.getInstance().font;
-        box(g, x, y, font.width(s) + 16, 18, 0xC0121016);
+        box(g, x, y, font.width(s) + 16, 18, 0xEC050506);
         round(g, x + 3, y + 4, 2, 10, 1, accent);
         g.drawString(font, s, x + 8, y + 5, 0xFFFFFFFF, true);
     }
 
     static void key(GuiGraphics g, String s, int x, int y, int w, boolean down) {
-        box(g, x, y, w, 18, down ? accent : 0xC0121016);
+        box(g, x, y, w, 18, down ? accent : 0xEC050506);
         g.drawCenteredString(Minecraft.getInstance().font, s,
             x + w / 2, y + 5, 0xFFFFFFFF);
     }
