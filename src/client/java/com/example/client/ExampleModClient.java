@@ -105,7 +105,6 @@ public class ExampleModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         load();
-        LimxUsers.load();
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("limx", "hud"),
             (graphics, tickCounter) -> hud(graphics));
