@@ -42,18 +42,18 @@ public class ExampleModClient implements ClientModInitializer {
         EquipmentSlot.MAINHAND};
 
     static final int[] SET_MOD = {14, 14, 10, 8, 8, 15, 15, 15, 16, 16, 16,
-        27, 28};
+        27, 28, -1};
     static final String[] SET_NAME = {"Вид", "Густота", "Размер", "Длина",
         "Отступ", "Боссбар", "Таблица", "Эффекты", "Координаты", "Метки",
-        "Таблица", "Интервал", "Интервал"};
+        "Таблица", "Интервал", "Интервал", "Снег"};
     static final String[][] SET_OPT = {
         {"Пыль", "Искры", "Сердца"}, {"Мало", "Средне", "Много"},
         {"Малый", "Средний", "Большой"}, {"3", "4", "6"}, {"2", "4", "6"},
         {"Виден", "Скрыт"}, {"Видна", "Скрыта"}, {"Видны", "Скрыты"},
         {"Скрыть", "Видно"}, {"Скрыть", "Видно"}, {"Скрыть", "Видно"},
         {"1 мин", "5 мин", "10 мин", "30 мин"},
-        {"1 мин", "5 мин", "10 мин", "30 мин"}};
-    static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1};
+        {"1 мин", "5 мин", "10 мин", "30 мин"}, {"выкл", "вкл"}};
+    static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1};
 
     record Mark(int x, int y, int z, String name, String place) {}
 
@@ -352,6 +352,23 @@ public class ExampleModClient implements ClientModInitializer {
         }
 
         LimxFeatures.end(g);
+        LimxFeatures.begin(g, 6, g.guiWidth() / 2 - 80, 4, 160, 18);
+        if (on(31)) {
+            String[] sides = {"Юг", "Запад", "Север", "Восток"};
+            int totems = 0, arrows = 0;
+            for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                ItemStack item = mc.player.getInventory().getItem(i);
+                if (item.is(Items.TOTEM_OF_UNDYING)) totems += item.getCount();
+                if (item.is(Items.ARROW)) arrows += item.getCount();
+            }
+            var now = java.time.LocalTime.now();
+            String info = String.format("%02d:%02d", now.getHour(), now.getMinute())
+                + "  " + sides[mc.player.getDirection().get2DDataValue()]
+                + "  Тотемы " + totems + "  Стрелы " + arrows;
+            line(g, info, g.guiWidth() / 2 - (mc.font.width(info) + 16) / 2, 4);
+        }
+        LimxFeatures.end(g);
+
         if (on(11) && mc.player.getHealth() <= 6) {
             g.drawCenteredString(mc.font, "МАЛО ЗДОРОВЬЯ!", cx, cy - 40,
                 0xFFFF4D5E);
@@ -387,7 +404,7 @@ public class ExampleModClient implements ClientModInitializer {
             String dist = streamer(9) ? ""
                 : " " + (int) Math.sqrt(dx * dx + dz * dz) + "м";
             g.drawCenteredString(mc.font, "◆ " + m.name() + dist,
-                mx, 8 + row * 11, accent);
+                mx, 26 + row * 11, accent);
             row++;
         }
 

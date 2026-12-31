@@ -29,6 +29,8 @@ final class LimxFeatures {
     static KeyMapping reportKey;
     static KeyMapping pearlKey;
     static KeyMapping rocketKey;
+    static KeyMapping zoomKey;
+    private static int savedFov = -1;
     static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
         "lobby", "tpa", "tpaccept", "tpahere", "kit", "kill", "suicide",
@@ -45,10 +47,10 @@ final class LimxFeatures {
     private static int attackerTicks = 0;
     private static boolean dead = false;
 
-    private static final int[][] offset = new int[6][2];
+    private static final int[][] offset = new int[7][2];
     private static int dragging = -1;
     private static double lastX, lastY;
-    private static final int[][] rects = new int[6][4];
+    private static final int[][] rects = new int[7][4];
 
     static void fight() {
         fightTicks = 600;
@@ -69,6 +71,7 @@ final class LimxFeatures {
         int none = InputConstants.UNKNOWN.getValue();
         pearlKey = bind("LimX: Click Pearl", none, category);
         rocketKey = bind("LimX: Click Firework", none, category);
+        zoomKey = bind("LimX: Zoom (держать)", none, category);
         for (int i = 0; i < commandKeys.length; i++) {
             commandKeys[i] = bind("LimX: команда " + (i + 1), none, category);
         }
@@ -153,6 +156,15 @@ final class LimxFeatures {
     static void tick(Minecraft mc) {
         if (mc.player == null) return;
         if (fightTicks > 0) fightTicks--;
+        // hold to zoom, the old FOV comes back on release
+        boolean zoom = zoomKey.isDown() && mc.screen == null;
+        if (zoom && savedFov < 0) {
+            savedFov = mc.options.fov().get();
+            mc.options.fov().set(30);
+        } else if (!zoom && savedFov >= 0) {
+            mc.options.fov().set(savedFov);
+            savedFov = -1;
+        }
         if (attackerTicks > 0) attackerTicks--;
 
         var source = mc.player.getLastDamageSource();

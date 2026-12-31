@@ -12,7 +12,7 @@ class LimxMenu extends Screen {
     static final String[] TAB_NAMES = {"Visuals", "HUD", "Utilities",
         "Метки", "Команды", "Цвет", "Клавиши"};
     static final int[][] TAB_MODS = {{7, 8, 9, 10, 14, 18, 19, 20},
-        {0, 1, 2, 3, 4, 5, 6, 17},
+        {0, 1, 2, 3, 4, 5, 6, 17, 31},
         {11, 12, 13, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}};
     static final String[] NAMES = {"Плашка", "Координаты", "Target HUD",
         "Броня", "Эффекты", "Пинг", "Клавиши", "Хитмаркер", "Прицел",
@@ -20,7 +20,7 @@ class LimxMenu extends Screen {
         "Trails", "NoRender", "Streamer", "Инвентарь", "Target ESP",
         "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap",
         "PvP Safe", "RV Joiner", "Quick Report", "AutoCommand",
-        "Автопродажа", "Click Pearl", "Firework"};
+        "Автопродажа", "Click Pearl", "Firework", "Инфо"};
     static final String[] DESC = {"FPS и название", "Где ты стоишь",
         "Здоровье цели", "Прочность вещей", "Таймеры зелий",
         "Задержка сети", "WASD на экране", "Отметка удара",
@@ -31,14 +31,15 @@ class LimxMenu extends Screen {
         "Ночное зрение", "Shift: содержимое", "Лук и жемчуг",
         "Круг: кнопка G", "Блок команд в бою", "Заход на гриф",
         "Жалоба: кнопка H", "Команда по таймеру", "Sell по таймеру", "Жемчуг по кнопке",
-        "Ракета по кнопке"};
+        "Ракета по кнопке", "Время и тотемы"};
 
     private static final String[] CMD_NAMES = {"Гриф (RV Joiner)",
         "AutoCommand (таймер)", "Автопродажа", "Жалоба (%s = ник)",
         "Команда 1 (по кнопке)", "Команда 2 (по кнопке)",
         "Команда 3 (по кнопке)"};
     private static final String[] KEY_NAMES = {"Swap", "Click Pearl",
-        "Firework", "Quick Report", "Команда 1", "Команда 2", "Команда 3"};
+        "Firework", "Quick Report", "Команда 1", "Команда 2", "Команда 3",
+        "Zoom"};
     private net.minecraft.client.KeyMapping waiting;
 
     private int tab = 0;
@@ -203,7 +204,7 @@ class LimxMenu extends Screen {
         } else if (tab == 6) {
             var keys = keys();
             for (int i = 0; i < keys.length; i++) {
-                int by = y + 32 + i * 23;
+                int by = y + 32 + i * 22;
                 box(g, x + 78, by, 240, 20, 0xFF1C1923);
                 g.drawString(font, KEY_NAMES[i], x + 84, by + 6,
                     0xFFFFFFFF, false);
@@ -223,17 +224,23 @@ class LimxMenu extends Screen {
                         0xFFFFFFFF);
                 }
             }
+            box(g, x + 200, y + 134, 118, 31, 0xFF1C1923);
+            g.drawCenteredString(font, "Снег: " + SET_OPT[13][set[13]],
+                x + 259, y + 146, 0xFFFFFFFF);
         }
         g.pose().popMatrix();
         g.disableScissor();
+        if (set[13] == 1) snowCap(g, x, y);
         g.pose().popMatrix();
+        if (set[13] == 1) snow(g);
     }
 
     private static net.minecraft.client.KeyMapping[] keys() {
         return new net.minecraft.client.KeyMapping[] {LimxFeatures.swapKey,
             LimxFeatures.pearlKey, LimxFeatures.rocketKey,
             LimxFeatures.reportKey, LimxFeatures.commandKeys[0],
-            LimxFeatures.commandKeys[1], LimxFeatures.commandKeys[2]};
+            LimxFeatures.commandKeys[1], LimxFeatures.commandKeys[2],
+            LimxFeatures.zoomKey};
     }
 
     @Override
@@ -247,6 +254,27 @@ class LimxMenu extends Screen {
         minecraft.options.save();
         waiting = null;
         return true;
+    }
+
+    private void snowCap(GuiGraphics g, int x, int y) {
+        round(g, x - 2, y - 4, 328, 7, 3.5f, 0xFFF4FAFF);
+        for (int i = 0; i < 23; i++) {
+            float ix = x + 8 + i * 14;
+            int length = 2 + (i * 7) % 4;
+            round(g, ix, y + 1, 3, length, 1.5f, 0xFFDCEFFF);
+        }
+    }
+
+    private void snow(GuiGraphics g) {
+        double time = System.nanoTime() / 1e9;
+        for (int i = 0; i < 70; i++) {
+            double speed = 14 + (i * 13) % 22;
+            float fy = (float) ((time * speed + i * 53) % (height + 10)) - 5;
+            float fx = (float) (((i * 97) % Math.max(1, width))
+                + Math.sin(time + i) * 6);
+            float size = 1 + (i % 3) * 0.6f;
+            round(g, fx, fy, size, size, size / 2, 0xB0FFFFFF);
+        }
     }
 
     // ease-out slide, each next card starts a little later
@@ -309,10 +337,13 @@ class LimxMenu extends Screen {
         if (tab == 6) {
             var keys = keys();
             for (int i = 0; i < keys.length; i++) {
-                if (inside(mx, my, x + 78, y + 32 + i * 23, 240, 20)) {
+                if (inside(mx, my, x + 78, y + 32 + i * 22, 240, 20)) {
                     waiting = keys[i];
                 }
             }
+        } else if (tab == 5 && inside(mx, my, x + 200, y + 134, 118, 31)) {
+            set[13] = 1 - set[13];
+            save();
         } else if (tab == 4) {
             super.mouseClicked(event, doubleClick);
         } else if (tab < 3) {
