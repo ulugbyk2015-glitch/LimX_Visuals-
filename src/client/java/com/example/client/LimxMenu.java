@@ -107,6 +107,20 @@ class LimxMenu extends Screen {
         }
     }
 
+    private float zoom() {
+        return Math.max(1f, Math.min(1.35f,
+            Math.min((width - 12) / 328f, (height - 8) / 220f)));
+    }
+
+    // screen coordinates -> coordinates of the unscaled window
+    private double unzoomX(double x) {
+        return width / 2.0 + (x - width / 2.0) / zoom();
+    }
+
+    private double unzoomY(double y) {
+        return height / 2.0 + (y - height / 2.0) / zoom();
+    }
+
     private int left() {
         return width / 2 - 162;
     }
@@ -155,7 +169,7 @@ class LimxMenu extends Screen {
         }
 
         int x = left(), y = top();
-        float scale = 0.85f + 0.15f * open;
+        float scale = (0.85f + 0.15f * open) * zoom();
         g.pose().pushMatrix();
         g.pose().translate(width / 2f, height / 2f);
         g.pose().scale(scale, scale);
@@ -320,7 +334,7 @@ class LimxMenu extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mx = event.x(), my = event.y();
+        double mx = unzoomX(event.x()), my = unzoomY(event.y());
         boolean right = event.button() == 1;
         int x = left(), y = top();
         if (inside(mx, my, x + 298, y + 8, 18, 18)) {
@@ -345,7 +359,8 @@ class LimxMenu extends Screen {
             set[13] = 1 - set[13];
             save();
         } else if (tab == 4) {
-            super.mouseClicked(event, doubleClick);
+            super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()),
+                doubleClick);
         } else if (tab < 3) {
             for (int i = 0; i < TAB_MODS[tab].length; i++) {
                 int mod = TAB_MODS[tab][i];
