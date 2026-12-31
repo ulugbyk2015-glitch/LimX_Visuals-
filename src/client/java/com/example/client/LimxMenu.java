@@ -44,6 +44,8 @@ class LimxMenu extends Screen {
     private int tab = 0;
     private float tabAnim = 1;
     private float scroll = 0;
+    private float scrollTarget = 0;
+    private float marker = 0;
     private final net.minecraft.client.gui.components.EditBox[] boxes =
         new net.minecraft.client.gui.components.EditBox[7];
     private float open = 0;
@@ -87,7 +89,8 @@ class LimxMenu extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-        scroll = (float) Math.max(0, Math.min(maxScroll(), scroll - sy * 20));
+        scrollTarget = (float) Math.max(0,
+            Math.min(maxScroll(), scrollTarget - sy * 28));
         return true;
     }
 
@@ -96,6 +99,7 @@ class LimxMenu extends Screen {
             tab = next;
             tabAnim = 0;
             scroll = 0;
+            scrollTarget = 0;
             setFocused(null);
             waiting = null;
             for (var b : boxes) b.visible = tab == 4;
@@ -136,11 +140,14 @@ class LimxMenu extends Screen {
     public void render(GuiGraphics g, int mx, int my, float delta) {
         super.render(g, mx, my, delta);
         long now = System.nanoTime();
-        float step = Math.min(1f, (now - last) / 1e9f * 14);
+        float seconds = Math.min(0.05f, (now - last) / 1e9f);
+        float step = Math.min(1f, seconds * 14);
         last = now;
         open = approach(open, 1, step);
-        tabAnim = approach(tabAnim, 1, step * 0.8f);
-        scroll = Math.min(scroll, maxScroll());
+        tabAnim = Math.min(1, tabAnim + seconds / 0.4f);
+        marker = approach(marker, tab, step);
+        scrollTarget = Math.min(scrollTarget, maxScroll());
+        scroll = approach(scroll, scrollTarget, Math.min(1f, seconds * 10));
         for (int i = 0; i < NAMES.length; i++) {
             knob[i] = approach(knob[i], on(i) ? 1 : 0, step);
             slide[i] = approach(slide[i], expanded[i] ? 1 : 0, step);
@@ -156,18 +163,23 @@ class LimxMenu extends Screen {
         round(g, x, y, 324, 214, 10, 0xF4100E14);
         g.fill(x + 70, y + 10, x + 71, y + 204, 0xFF2A2533);
         g.drawString(font, "LimX", x + 12, y + 12, accent, true);
+        round(g, x + 6, y + 32 + marker * 24, 58, 18, 6, accent);
         for (int i = 0; i < TAB_NAMES.length; i++) {
-            key(g, TAB_NAMES[i], x + 6, y + 32 + i * 24, 58, tab == i);
+            g.drawCenteredString(font, TAB_NAMES[i], x + 35, y + 37 + i * 24,
+                tab == i ? 0xFFFFFFFF : 0xFF8C859A);
         }
         g.drawString(font, TAB_NAMES[tab], x + 78, y + 12, 0xFFFFFFFF, true);
         key(g, "✕", x + 298, y + 8, 18, false);
 
         g.enableScissor(x + 74, y + 30, x + 322, y + 208);
         g.pose().pushMatrix();
-        g.pose().translate((1 - tabAnim) * 40, 0);
+        g.pose().translate(tab < 3 ? 0 : slideIn(0), 0);
         if (tab < 3) {
             for (int i = 0; i < TAB_MODS[tab].length; i++) {
+                g.pose().pushMatrix();
+                g.pose().translate(slideIn(i), 0);
                 card(g, i);
+                g.pose().popMatrix();
             }
         } else if (tab == 3) {
             key(g, "+ Метка здесь", x + 78, y + 32, 240, false);
@@ -235,6 +247,14 @@ class LimxMenu extends Screen {
         minecraft.options.save();
         waiting = null;
         return true;
+    }
+
+    // ease-out slide, each next card starts a little later
+    private float slideIn(int index) {
+        float delay = Math.min(index, 7) * 0.07f;
+        float t = Math.max(0, Math.min(1, (tabAnim - delay) / (1 - delay)));
+        float rest = 1 - t;
+        return rest * rest * rest * 250;
     }
 
     private void card(GuiGraphics g, int index) {
