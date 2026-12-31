@@ -9,20 +9,23 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 class LimxMenu extends Screen {
-    static final String[] TAB_NAMES = {"HUD", "PvP", "PvE", "Вид", "Метки",
-        "Цвет"};
-    static final int[][] TAB_MODS = {{0, 1, 2, 3, 4, 5, 6}, {7, 8, 9, 10},
-        {11, 12, 13}, {14, 15, 16}};
+    static final String[] TAB_NAMES = {"HUD", "Visuals", "Utilities",
+        "Метки", "Цвет"};
+    static final int[][] TAB_MODS = {{0, 1, 2, 3, 4, 5, 6, 17},
+        {7, 8, 9, 10, 14, 18, 19, 20}, {11, 12, 13, 15, 16, 21, 22, 23}};
     static final String[] NAMES = {"Плашка", "Координаты", "Target HUD",
         "Броня", "Эффекты", "Пинг", "Клавиши", "Хитмаркер", "Прицел",
         "Частицы", "Круги прыжка", "Мало HP", "Прочность", "Точка смерти",
-        "Trails", "NoRender", "Streamer"};
+        "Trails", "NoRender", "Streamer", "Инвентарь", "Target ESP",
+        "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap"};
     static final String[] DESC = {"FPS и название", "Где ты стоишь",
         "Здоровье цели", "Прочность вещей", "Таймеры зелий",
         "Задержка сети", "WASD на экране", "Отметка удара",
         "Свой по центру", "Искры при ударе", "Кольцо из частиц",
         "Крупная надпись", "Скоро сломается", "Метка на месте",
-        "След за тобой", "Лишнее с экрана", "Прячет данные"};
+        "След за тобой", "Лишнее с экрана", "Прячет данные",
+        "Вещи на экране", "Кольца у цели", "Вид от 3 лица",
+        "Ночное зрение", "Что внутри", "Лук и жемчуг", "Тотем: кнопка G"};
 
     private int tab = 0;
     private float open = 0;
@@ -41,7 +44,7 @@ class LimxMenu extends Screen {
     }
 
     private int top() {
-        return height / 2 - 100;
+        return height / 2 - 107;
     }
 
     private static int settings(int mod) {
@@ -85,8 +88,8 @@ class LimxMenu extends Screen {
         g.pose().scale(scale, scale);
         g.pose().translate(-width / 2f, -height / 2f);
 
-        round(g, x, y, 324, 200, 10, 0xF4100E14);
-        g.fill(x + 70, y + 10, x + 71, y + 190, 0xFF2A2533);
+        round(g, x, y, 324, 214, 10, 0xF4100E14);
+        g.fill(x + 70, y + 10, x + 71, y + 204, 0xFF2A2533);
         g.drawString(font, "LimX", x + 12, y + 12, accent, true);
         for (int i = 0; i < TAB_NAMES.length; i++) {
             key(g, TAB_NAMES[i], x + 6, y + 32 + i * 24, 58, tab == i);
@@ -94,11 +97,11 @@ class LimxMenu extends Screen {
         g.drawString(font, TAB_NAMES[tab], x + 78, y + 12, 0xFFFFFFFF, true);
         key(g, "✕", x + 298, y + 8, 18, false);
 
-        if (tab < 4) {
+        if (tab < 3) {
             for (int i = 0; i < TAB_MODS[tab].length; i++) {
                 card(g, i);
             }
-        } else if (tab == 4) {
+        } else if (tab == 3) {
             key(g, "+ Метка здесь", x + 78, y + 32, 240, false);
             List<Mark> list = here();
             for (int i = 0; i < Math.min(6, list.size()); i++) {
@@ -173,7 +176,7 @@ class LimxMenu extends Screen {
                 return true;
             }
         }
-        if (tab < 4) {
+        if (tab < 3) {
             for (int i = 0; i < TAB_MODS[tab].length; i++) {
                 int mod = TAB_MODS[tab][i];
                 int[] p = cardPos(i);
@@ -200,7 +203,7 @@ class LimxMenu extends Screen {
                     row++;
                 }
             }
-        } else if (tab == 4) {
+        } else if (tab == 3) {
             List<Mark> list = here();
             if (inside(mx, my, x + 78, y + 32, 240, 18) && list.size() < 6) {
                 addMark("Метка " + (list.size() + 1));

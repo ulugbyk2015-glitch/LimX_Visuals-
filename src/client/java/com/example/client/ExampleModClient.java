@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -15,6 +16,12 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Items;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
@@ -29,7 +36,7 @@ import org.lwjgl.glfw.GLFW;
 
 public class ExampleModClient implements ClientModInitializer {
     static final int[] COLORS = {0xFF9B5CFF, 0xFFFF5CC8, 0xFFFF4D5E,
-        0xFF4DFF88, 0xFF2EE6E6, 0xFF4D8BFF};
+        0xFF4DFF88, 0xFF2EE6E6, 0xFF4D8BFF, 0xFFFF7A00};
     static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD,
         EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
         EquipmentSlot.MAINHAND};
@@ -54,6 +61,8 @@ public class ExampleModClient implements ClientModInitializer {
     static boolean wasGround = true;
     static boolean wasDead = false;
     static double lastX, lastZ;
+    static boolean nightAdded = false;
+    static int age = 0;
 
     static boolean on(int i) {
         return (enabled & (1 << i)) != 0;
@@ -107,8 +116,21 @@ public class ExampleModClient implements ClientModInitializer {
             "Меню LimX", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
+        KeyMapping swap = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+            "LimX: Swap тотема", InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_G, category));
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            var inside = stack.get(DataComponents.CONTAINER);
+            if (!on(21) || inside == null) return;
+            for (ItemStack item : inside.nonEmptyItems()) {
+                lines.add(Component.literal(item.getCount() + "x "
+                    + item.getHoverName().getString()));
+            }
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menu.consumeClick()) mc.setScreen(new LimxMenu());
+            while (swap.consumeClick()) swapTotem(mc);
             tick(mc);
         });
 
@@ -168,6 +190,87 @@ public class ExampleModClient implements ClientModInitializer {
             addMark("Смерть");
         }
         wasDead = dead;
+        extras(mc, dust);
+    }
+
+    private void swapTotem(Minecraft mc) {
+        if (!on(23) || mc.player == null || mc.gameMode == null) return;
+        if (mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) return;
+        for (int i = 0; i < 36; i++) {
+            if (!mc.player.getInventory().getItem(i)
+                    .is(Items.TOTEM_OF_UNDYING)) continue;
+            int slot = i < 9 ? 36 + i : i;
+            mc.gameMode.handleInventoryMouseClick(
+                mc.player.inventoryMenu.containerId, slot, 40,
+                ClickType.SWAP, mc.player);
+            return;
+        }
+    }
+
+    private void extras(Minecraft mc, DustParticleOptions dust) {
+        age++;
+        // Fullbright: client-side night vision, never removes a real potion
+        if (on(20)) {
+            if (nightAdded || !mc.player.hasEffect(MobEffects.NIGHT_VISION)) {
+                mc.player.addEffect(new MobEffectInstance(
+                    MobEffects.NIGHT_VISION, 600, 0, false, false, false));
+                nightAdded = true;
+            }
+        } else if (nightAdded) {
+            mc.player.removeEffect(MobEffects.NIGHT_VISION);
+            nightAdded = false;
+        }
+
+        if (on(18) && mc.hitResult instanceof EntityHitResult hit
+                && hit.getEntity() instanceof LivingEntity target
+                && !target.isInvisible()) {
+            for (int i = 0; i < 2; i++) {
+                double a = age * 0.4 + i * Math.PI;
+                double r = target.getBbWidth();
+                mc.level.addParticle(dust,
+                    target.getX() + Math.cos(a) * r,
+                    target.getY() + target.getBbHeight()
+                        * (0.5 + 0.4 * Math.sin(age * 0.2)),
+                    target.getZ() + Math.sin(a) * r, 0, 0, 0);
+            }
+        }
+
+        if (on(19) && !mc.options.getCameraType().isFirstPerson()
+                && age % 3 == 0) {
+            double top = mc.player.getY() + mc.player.getBbHeight() + 0.3;
+            for (int i = 0; i < 16; i++) {
+                double a = i * Math.PI / 8;
+                mc.level.addParticle(dust,
+                    mc.player.getX() + Math.cos(a) * 0.55, top,
+                    mc.player.getZ() + Math.sin(a) * 0.55, 0, 0, 0);
+            }
+        }
+
+        ItemStack held = mc.player.getMainHandItem();
+        boolean bow = held.is(Items.BOW) && mc.player.isUsingItem();
+        boolean thrown = held.is(Items.ENDER_PEARL) || held.is(Items.SNOWBALL)
+            || held.is(Items.EGG);
+        if (on(22) && (bow || thrown) && age % 2 == 0) {
+            double speed = 1.5;
+            double gravity = 0.03;
+            if (bow) {
+                float t = mc.player.getTicksUsingItem() / 20f;
+                speed = 3.0 * Math.min(1f, (t * t + t * 2) / 3);
+                gravity = 0.05;
+            }
+            var pos = mc.player.getEyePosition().add(0, -0.1, 0);
+            var motion = mc.player.getLookAngle().scale(speed);
+            for (int i = 0; i < 40; i++) {
+                pos = pos.add(motion);
+                motion = motion.scale(0.99).add(0, -gravity, 0);
+                if (!mc.level.getBlockState(BlockPos.containing(pos)).isAir()) {
+                    break;
+                }
+                if (i > 1) {
+                    mc.level.addParticle(dust, pos.x, pos.y, pos.z, 0, 0, 0);
+                }
+            }
+        }
     }
 
     private void hud(GuiGraphics g) {
@@ -219,6 +322,19 @@ public class ExampleModClient implements ClientModInitializer {
                         armorY + 4, 0xFFFFFFFF, true);
                 }
                 armorY += 18;
+            }
+        }
+
+        if (on(17)) {
+            int ix = g.guiWidth() - 170;
+            int iy = g.guiHeight() - 62;
+            box(g, ix, iy, 166, 58, 0xA0121016);
+            for (int i = 9; i < 36; i++) {
+                ItemStack item = mc.player.getInventory().getItem(i);
+                int sx = ix + 2 + (i - 9) % 9 * 18;
+                int sy = iy + 3 + (i - 9) / 9 * 18;
+                g.renderItem(item, sx, sy);
+                g.renderItemDecorations(mc.font, item, sx, sy);
             }
         }
 
