@@ -39,8 +39,9 @@ class LimxMenu extends Screen {
         "Команда 3 (по кнопке)"};
     private static final String[] KEY_NAMES = {"Swap", "Click Pearl",
         "Firework", "Quick Report", "Команда 1", "Команда 2", "Команда 3",
-        "Zoom"};
+        "Zoom", "Следующий меч"};
     private net.minecraft.client.KeyMapping waiting;
+    private int hovered = -1;
 
     private int tab = 0;
     private float tabAnim = 1;
@@ -169,6 +170,16 @@ class LimxMenu extends Screen {
         }
 
         int x = left(), y = top();
+        hovered = -1;
+        if (tab < 3) {
+            double ux = unzoomX(mx), uy = unzoomY(my);
+            for (int i = 0; i < TAB_MODS[tab].length; i++) {
+                int[] p = cardPos(i);
+                if (uy > y + 30 && uy < y + 208 && inside(ux, uy, p[0], p[1], 118, 31)) {
+                    hovered = TAB_MODS[tab][i];
+                }
+            }
+        }
         float scale = (0.85f + 0.15f * open) * zoom();
         g.pose().pushMatrix();
         g.pose().translate(width / 2f, height / 2f);
@@ -218,8 +229,8 @@ class LimxMenu extends Screen {
         } else if (tab == 6) {
             var keys = keys();
             for (int i = 0; i < keys.length; i++) {
-                int by = y + 32 + i * 22;
-                box(g, x + 78, by, 240, 20, 0xFF1C1923);
+                int by = y + 32 + i * 19;
+                box(g, x + 78, by, 240, 18, 0xFF1C1923);
                 g.drawString(font, KEY_NAMES[i], x + 84, by + 6,
                     0xFFFFFFFF, false);
                 String label = waiting == keys[i] ? "Нажми клавишу..."
@@ -241,6 +252,9 @@ class LimxMenu extends Screen {
             box(g, x + 200, y + 134, 118, 31, 0xFF1C1923);
             g.drawCenteredString(font, "Снег: " + SET_OPT[13][set[13]],
                 x + 259, y + 146, 0xFFFFFFFF);
+            box(g, x + 78, y + 170, 240, 22, 0xFF1C1923);
+            g.drawCenteredString(font, "Меч: " + SET_OPT[14][set[14]],
+                x + 198, y + 177, accent);
         }
         g.pose().popMatrix();
         g.disableScissor();
@@ -254,11 +268,18 @@ class LimxMenu extends Screen {
             LimxFeatures.pearlKey, LimxFeatures.rocketKey,
             LimxFeatures.reportKey, LimxFeatures.commandKeys[0],
             LimxFeatures.commandKeys[1], LimxFeatures.commandKeys[2],
-            LimxFeatures.zoomKey};
+            LimxFeatures.zoomKey, LimxFeatures.swordKey};
     }
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        // point at a module and press a key to bind it, Delete unbinds
+        if (waiting == null && hovered >= 0 && event.key() != 256) {
+            LimxFeatures.binds[hovered] =
+                event.key() == 261 || event.key() == 259 ? 0 : event.key();
+            LimxFeatures.saveBinds();
+            return true;
+        }
         if (waiting == null) return super.keyPressed(event);
         // Escape removes the binding
         waiting.setKey(event.key() == 256
@@ -334,7 +355,12 @@ class LimxMenu extends Screen {
 
         round(g, x, y, 118, 31 + extra, 7, 0xFF1C1923);
         g.drawString(font, NAMES[mod], x + 6, y + 6, 0xFFFFFFFF, false);
-        g.drawString(font, DESC[mod], x + 6, y + 19, 0xFF8C859A, false);
+        int code = LimxFeatures.binds[mod];
+        String hint = code > 0 ? "Бинд: " + com.mojang.blaze3d.platform.InputConstants
+            .Type.KEYSYM.getOrCreate(code).getDisplayName().getString()
+            : DESC[mod];
+        g.drawString(font, hint, x + 6, y + 19,
+            code > 0 ? accent : 0xFF8C859A, false);
         round(g, x + 93, y + 4, 21, 11, 5.5f, on(mod) ? accent : 0xFF3A3545);
         round(g, x + 94.5f + 9 * knob[mod], y + 5.5f, 8, 8, 4, 0xFFFFFFFF);
         if (settings(mod) == 0) return;
@@ -378,13 +404,17 @@ class LimxMenu extends Screen {
         if (tab == 6) {
             var keys = keys();
             for (int i = 0; i < keys.length; i++) {
-                if (inside(mx, my, x + 78, y + 32 + i * 22, 240, 20)) {
+                if (inside(mx, my, x + 78, y + 32 + i * 19, 240, 18)) {
                     waiting = keys[i];
                 }
             }
         } else if (tab == 5 && inside(mx, my, x + 200, y + 134, 118, 31)) {
             set[13] = 1 - set[13];
             save();
+        } else if (tab == 5 && inside(mx, my, x + 78, y + 170, 240, 22)) {
+            set[14] = (set[14] + 1) % SET_OPT[14].length;
+            save();
+            LimxFeatures.applySword(minecraft);
         } else if (tab == 4) {
             super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()),
                 doubleClick);

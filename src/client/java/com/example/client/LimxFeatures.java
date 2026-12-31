@@ -11,6 +11,10 @@ import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,6 +34,11 @@ final class LimxFeatures {
     static KeyMapping pearlKey;
     static KeyMapping rocketKey;
     static KeyMapping zoomKey;
+    static KeyMapping swordKey;
+    private static final String[] SWORDS = {"black", "red", "white", "blue"};
+    // per-module toggle keys, 0 = not bound
+    static final int[] binds = new int[32];
+    private static final boolean[] held = new boolean[32];
     private static int savedFov = -1;
     static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
@@ -72,6 +81,14 @@ final class LimxFeatures {
         pearlKey = bind("LimX: Click Pearl", none, category);
         rocketKey = bind("LimX: Click Firework", none, category);
         zoomKey = bind("LimX: Zoom (держать)", none, category);
+        swordKey = bind("LimX: следующий меч", none, category);
+        var container = FabricLoader.getInstance().getModContainer("modid")
+            .orElseThrow();
+        for (String color : SWORDS) {
+            ResourceManagerHelper.registerBuiltinResourcePack(
+                Identifier.fromNamespaceAndPath("limx", "sword_" + color),
+                container, ResourcePackActivationType.NORMAL);
+        }
         for (int i = 0; i < commandKeys.length; i++) {
             commandKeys[i] = bind("LimX: команда " + (i + 1), none, category);
         }
@@ -156,6 +173,21 @@ final class LimxFeatures {
     static void tick(Minecraft mc) {
         if (mc.player == null) return;
         if (fightTicks > 0) fightTicks--;
+        while (swordKey.consumeClick()) {
+            set[14] = (set[14] + 1) % SET_OPT[14].length;
+            save();
+            applySword(mc);
+        }
+        for (int i = 0; i < binds.length; i++) {
+            boolean down = binds[i] > 0
+                && InputConstants.isKeyDown(mc.getWindow(), binds[i]);
+            if (down && !held[i] && mc.screen == null) {
+                enabled ^= 1 << i;
+                save();
+                say("LimX: " + LimxMenu.NAMES[i] + (on(i) ? " вкл" : " выкл"));
+            }
+            held[i] = down;
+        }
         // hold to zoom, the old FOV comes back on release
         boolean zoom = zoomKey.isDown() && mc.screen == null;
         if (zoom && savedFov < 0) {
@@ -216,6 +248,33 @@ final class LimxFeatures {
         var player = Minecraft.getInstance().player;
         if (player != null) {
             player.displayClientMessage(Component.literal(text), false);
+        }
+    }
+
+    // swaps the built-in texture pack; the game reloads resources
+    static void applySword(Minecraft mc) {
+        var repository = mc.getResourcePackRepository();
+        for (String id : List.copyOf(repository.getSelectedIds())) {
+            if (id.contains("sword_") && id.contains("limx")) {
+                repository.removePack(id);
+            }
+        }
+        if (set[14] > 0) {
+            String wanted = "sword_" + SWORDS[set[14] - 1];
+            for (String id : repository.getAvailableIds()) {
+                if (id.contains(wanted)) repository.addPack(id);
+            }
+        }
+        mc.options.updateResourcePacks(repository);
+    }
+
+    static void saveBinds() {
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (int code : binds) sb.append(code).append(',');
+            Files.writeString(file("limx_binds.txt"), sb.toString());
+        } catch (Exception e) {
+            System.out.println("LimX: бинды не сохранены " + e);
         }
     }
 
@@ -289,6 +348,14 @@ final class LimxFeatures {
     }
 
     private static void loadFiles() {
+        try {
+            String[] d = Files.readString(file("limx_binds.txt")).split(",");
+            for (int i = 0; i < Math.min(binds.length, d.length); i++) {
+                binds[i] = Integer.parseInt(d[i].trim());
+            }
+        } catch (Exception e) {
+            System.out.println("LimX: биндов пока нет");
+        }
         try {
             var lines = Files.readAllLines(file("limx_cmd.txt"));
             for (int i = 0; i < Math.min(cmds.length, lines.size()); i++) {
