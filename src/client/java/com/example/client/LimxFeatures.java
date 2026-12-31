@@ -37,8 +37,8 @@ final class LimxFeatures {
     static KeyMapping swordKey;
     private static final String[] SWORDS = {"black", "red", "white", "blue"};
     // per-module toggle keys, 0 = not bound
-    static final int[] binds = new int[32];
-    private static final boolean[] held = new boolean[32];
+    static final int[] binds = new int[33];
+    private static final boolean[] held = new boolean[33];
     private static int savedFov = -1;
     static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
@@ -82,7 +82,7 @@ final class LimxFeatures {
         rocketKey = bind("LimX: Click Firework", none, category);
         zoomKey = bind("LimX: Zoom (держать)", none, category);
         swordKey = bind("LimX: следующий меч", none, category);
-        var container = FabricLoader.getInstance().getModContainer("modid")
+        var container = FabricLoader.getInstance().getModContainer("limx")
             .orElseThrow();
         for (String color : SWORDS) {
             ResourceManagerHelper.registerBuiltinResourcePack(
@@ -182,7 +182,7 @@ final class LimxFeatures {
             boolean down = binds[i] > 0
                 && InputConstants.isKeyDown(mc.getWindow(), binds[i]);
             if (down && !held[i] && mc.screen == null) {
-                enabled ^= 1 << i;
+                enabled ^= 1L << i;
                 save();
                 say("LimX: " + LimxMenu.NAMES[i] + (on(i) ? " вкл" : " выкл"));
             }

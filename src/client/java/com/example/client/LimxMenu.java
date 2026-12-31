@@ -13,14 +13,14 @@ class LimxMenu extends Screen {
         "Метки", "Команды", "Цвет", "Клавиши"};
     static final int[][] TAB_MODS = {{7, 8, 9, 10, 14, 18, 19, 20},
         {0, 1, 2, 3, 4, 5, 6, 17, 31},
-        {11, 12, 13, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}};
+        {32, 11, 12, 13, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}};
     static final String[] NAMES = {"Плашка", "Координаты", "Target HUD",
         "Броня", "Эффекты", "Пинг", "Клавиши", "Хитмаркер", "Прицел",
         "Частицы", "Круги прыжка", "Мало HP", "Прочность", "Точка смерти",
         "Trails", "NoRender", "Streamer", "Инвентарь", "Target ESP",
         "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap",
-        "PvP Safe", "RV Joiner", "Quick Report", "AutoCommand",
-        "Автопродажа", "Click Pearl", "Firework", "Инфо"};
+        "PvP Safe", "Авто-гриф", "Quick Report", "AutoCommand",
+        "Автопродажа", "Click Pearl", "Firework", "Инфо", "Sprint"};
     static final String[] DESC = {"FPS и название", "Где ты стоишь",
         "Здоровье цели", "Прочность вещей", "Таймеры зелий",
         "Задержка сети", "WASD на экране", "Отметка удара",
@@ -31,9 +31,9 @@ class LimxMenu extends Screen {
         "Ночное зрение", "Shift: содержимое", "Лук и жемчуг",
         "Круг: кнопка G", "Блок команд в бою", "Заход на гриф",
         "Жалоба: кнопка H", "Команда по таймеру", "Sell по таймеру", "Жемчуг по кнопке",
-        "Ракета по кнопке", "Время и тотемы"};
+        "Ракета по кнопке", "Время и тотемы", "Авто-бег"};
 
-    private static final String[] CMD_NAMES = {"Гриф (RV Joiner)",
+    private static final String[] CMD_NAMES = {"Гриф (Авто-гриф)",
         "AutoCommand (таймер)", "Автопродажа", "Жалоба (%s = ник)",
         "Команда 1 (по кнопке)", "Команда 2 (по кнопке)",
         "Команда 3 (по кнопке)"};
@@ -428,7 +428,7 @@ class LimxMenu extends Screen {
                     if (right || (gear && n > 0)) {
                         if (n > 0) expanded[mod] = !expanded[mod];
                     } else {
-                        enabled ^= 1 << mod;
+                        enabled ^= 1L << mod;
                         save();
                     }
                     return true;

@@ -60,7 +60,7 @@ public class ExampleModClient implements ClientModInitializer {
 
     static final List<Mark> marks = new ArrayList<>();
     static int accent = COLORS[0];
-    static int enabled = 16383;
+    static long enabled = 16383;
     static int hitTicks = 0;
     static boolean wasGround = true;
     static boolean wasDead = false;
@@ -69,7 +69,7 @@ public class ExampleModClient implements ClientModInitializer {
     static int age = 0;
 
     static boolean on(int i) {
-        return (enabled & (1 << i)) != 0;
+        return (enabled & (1L << i)) != 0;
     }
 
     static boolean streamer(int setting) {
@@ -209,6 +209,13 @@ public class ExampleModClient implements ClientModInitializer {
             addMark("Смерть");
         }
         wasDead = dead;
+        // Sprint: run whenever forward is held and vanilla would allow it
+        if (on(32) && mc.screen == null && mc.options.keyUp.isDown()
+                && !mc.player.isShiftKeyDown() && !mc.player.isUsingItem()
+                && !mc.player.horizontalCollision
+                && mc.player.getFoodData().getFoodLevel() > 6) {
+            mc.player.setSprinting(true);
+        }
         extras(mc, dust);
     }
 
@@ -489,7 +496,9 @@ public class ExampleModClient implements ClientModInitializer {
         try {
             String[] data = Files.readString(file("limx2.txt")).trim().split(",");
             accent = Integer.parseInt(data[0]);
-            enabled = Integer.parseInt(data[1]);
+            enabled = Long.parseLong(data[1]);
+            // older versions saved an int, its sign bit must not spill over
+            if (enabled < 0) enabled &= 0xFFFFFFFFL;
         } catch (Exception e) {
             System.out.println("LimX: настройки по умолчанию");
         }

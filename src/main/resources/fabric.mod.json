@@ -1,15 +1,14 @@
 {
 	"schemaVersion": 1,
-	"id": "modid",
+	"id": "limx",
 	"version": "${version}",
-	"name": "Example Mod",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"name": "LimX Visuals",
+	"description": "Client-side HUD, visual effects and utilities with its own menu (Right Shift).",
 	"authors": [
-		"Me!"
+		"ulugbyk2015-glitch"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"sources": "https://github.com/ulugbyk2015-glitch/LimX_Visuals-"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/modid/icon.png",
