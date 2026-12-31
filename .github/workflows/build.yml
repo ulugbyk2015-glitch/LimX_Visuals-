@@ -28,3 +28,9 @@ jobs:
         with:
           name: Artifacts
           path: build/libs/
+
+      - name: probe renderer signatures
+        run: |
+          jar=$(find ~/.gradle .gradle -name '*.jar' -path '*minecraft*' ! -name '*sources*' | while read j; do unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/renderer/LevelRenderer.class' && echo "$j"; done | head -1)
+          out=$( { javap -p -c -classpath "$jar" net.minecraft.client.renderer.LevelRenderer | awk '/prepareChunkRenders\(/{f=1} f' | sed -n '1,400p' | grep -E 'prepareChunkRenders|ChunkSectionInfo|getRenderOrigin|getVisibility|BlockPos.get'; javap -p -classpath "$jar" 'net.minecraft.client.renderer.DynamicUniforms$ChunkSectionInfo'; javap -p -classpath "$jar" 'net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection' | grep -E 'Origin|Visib|SectionNode|long'; } | head -60 )
+          echo "::notice title=probe::${out//$'\n'/%0A}"
