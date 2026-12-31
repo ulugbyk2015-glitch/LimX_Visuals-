@@ -271,21 +271,48 @@ class LimxMenu extends Screen {
     }
 
     private void snowCap(GuiGraphics g, int x, int y) {
-        round(g, x - 2, y - 4, 328, 7, 3.5f, 0xFFF4FAFF);
+        double time = System.nanoTime() / 1e9;
+        // icicles, longer and uneven; kept short above the close button
         for (int i = 0; i < 23; i++) {
             float ix = x + 8 + i * 14;
-            int length = 2 + (i * 7) % 4;
-            round(g, ix, y + 1, 3, length, 1.5f, 0xFFDCEFFF);
+            float length = 5 + (i * 5) % 6;
+            if (ix > x + 294 && ix < x + 318) length = 5;
+            round(g, ix, y + 1, 3, length * 0.65f, 1.5f, 0xFFDCEFFF);
+            round(g, ix + 0.75f, y + 1, 1.5f, length, 0.75f, 0xFFDCEFFF);
+        }
+        round(g, x - 2, y - 4, 328, 7, 3.5f, 0xFFF4FAFF);
+
+        // drifts on both corners that slowly creep down and back
+        for (int side = 0; side < 2; side++) {
+            float edge = side == 0 ? x : x + 324;
+            float creep = (float) (Math.sin(time * 0.9 + side * 2) * 0.5 + 0.5);
+            float length = 16 + 14 * creep;
+            for (int i = 0; i < 8; i++) {
+                float part = i / 7f;
+                float size = 8 - 5 * part;
+                round(g, edge - size / 2, y - 4 + part * length, size, size,
+                    size / 2, 0xFFF4FAFF);
+            }
+            // lumps that break off a corner and slide down the side
+            for (int i = 0; i < 3; i++) {
+                float fall = (float) ((time * 0.35 + i / 3.0 + side * 0.17) % 1);
+                float size = 4 * (1 - fall) + 1;
+                int alpha = (int) (230 * (1 - fall));
+                float lx = edge - size / 2 + (side == 0 ? -1 : 1) * fall * 3;
+                round(g, lx, y + length + fall * fall * 90, size, size,
+                    size / 2, (alpha << 24) | 0xF4FAFF);
+            }
         }
     }
 
     private void snow(GuiGraphics g) {
         double time = System.nanoTime() / 1e9;
         for (int i = 0; i < 70; i++) {
-            double speed = 14 + (i * 13) % 22;
+            double speed = 22 + (i * 13) % 34;
             float fy = (float) ((time * speed + i * 53) % (height + 10)) - 5;
             float fx = (float) (((i * 97) % Math.max(1, width))
-                + Math.sin(time + i) * 6);
+                + Math.sin(time * 1.8 + i) * 9
+                + Math.sin(time * 0.6) * 5);
             float size = 1 + (i % 3) * 0.6f;
             round(g, fx, fy, size, size, size / 2, 0xB0FFFFFF);
         }
