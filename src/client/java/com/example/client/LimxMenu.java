@@ -9,15 +9,18 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 class LimxMenu extends Screen {
-    static final String[] TAB_NAMES = {"HUD", "Visuals", "Utilities",
-        "Метки", "Цвет"};
-    static final int[][] TAB_MODS = {{0, 1, 2, 3, 4, 5, 6, 17},
-        {7, 8, 9, 10, 14, 18, 19, 20}, {11, 12, 13, 15, 16, 21, 22, 23}};
+    static final String[] TAB_NAMES = {"Visuals", "HUD", "Utilities",
+        "Метки", "Команды", "Цвет"};
+    static final int[][] TAB_MODS = {{7, 8, 9, 10, 14, 18, 19, 20},
+        {0, 1, 2, 3, 4, 5, 6, 17},
+        {11, 12, 13, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28}};
     static final String[] NAMES = {"Плашка", "Координаты", "Target HUD",
         "Броня", "Эффекты", "Пинг", "Клавиши", "Хитмаркер", "Прицел",
         "Частицы", "Круги прыжка", "Мало HP", "Прочность", "Точка смерти",
         "Trails", "NoRender", "Streamer", "Инвентарь", "Target ESP",
-        "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap"};
+        "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap",
+        "PvP Safe", "RV Joiner", "Quick Report", "AutoCommand",
+        "Автопродажа"};
     static final String[] DESC = {"FPS и название", "Где ты стоишь",
         "Здоровье цели", "Прочность вещей", "Таймеры зелий",
         "Задержка сети", "WASD на экране", "Отметка удара",
@@ -25,9 +28,18 @@ class LimxMenu extends Screen {
         "Крупная надпись", "Скоро сломается", "Метка на месте",
         "След за тобой", "Лишнее с экрана", "Прячет данные",
         "Вещи на экране", "Кольца у цели", "Вид от 3 лица",
-        "Ночное зрение", "Что внутри", "Лук и жемчуг", "Тотем: кнопка G"};
+        "Ночное зрение", "Shift: содержимое", "Лук и жемчуг",
+        "Круг: кнопка G", "Блок команд в бою", "Заход на гриф",
+        "Жалоба: кнопка H", "Команда по таймеру", "Sell по таймеру"};
+
+    private static final String[] CMD_NAMES = {"Гриф (RV Joiner)",
+        "AutoCommand", "Автопродажа", "Жалоба (%s = ник)"};
 
     private int tab = 0;
+    private float tabAnim = 1;
+    private float scroll = 0;
+    private final net.minecraft.client.gui.components.EditBox[] boxes =
+        new net.minecraft.client.gui.components.EditBox[4];
     private float open = 0;
     private long last = System.nanoTime();
     private final boolean[] expanded = new boolean[NAMES.length];
@@ -37,6 +49,50 @@ class LimxMenu extends Screen {
     LimxMenu() {
         super(Component.literal("LimX"));
         for (int i = 0; i < NAMES.length; i++) knob[i] = on(i) ? 1 : 0;
+    }
+
+    @Override
+    protected void init() {
+        for (int i = 0; i < boxes.length; i++) {
+            int index = i;
+            boxes[i] = new net.minecraft.client.gui.components.EditBox(font,
+                left() + 82, top() + 44 + i * 34, 230, 16,
+                Component.literal(CMD_NAMES[i]));
+            boxes[i].setMaxLength(100);
+            boxes[i].setValue(LimxFeatures.cmds[i]);
+            boxes[i].setResponder(text -> {
+                LimxFeatures.cmds[index] = text;
+                LimxFeatures.saveCmds();
+            });
+            boxes[i].visible = tab == 4;
+            addWidget(boxes[i]);
+        }
+    }
+
+    private float maxScroll() {
+        if (tab > 2) return 0;
+        float[] h = new float[2];
+        for (int i = 0; i < TAB_MODS[tab].length; i++) {
+            int mod = TAB_MODS[tab][i];
+            h[i % 2] += 34 + settings(mod) * 14 * slide[mod];
+        }
+        return Math.max(0, Math.max(h[0], h[1]) - 174);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        scroll = (float) Math.max(0, Math.min(maxScroll(), scroll - sy * 20));
+        return true;
+    }
+
+    private void select(int next) {
+        if (next != tab) {
+            tab = next;
+            tabAnim = 0;
+            scroll = 0;
+            setFocused(null);
+            for (var b : boxes) b.visible = tab == 4;
+        }
     }
 
     private int left() {
@@ -62,7 +118,7 @@ class LimxMenu extends Screen {
     private int[] cardPos(int index) {
         int[] mods = TAB_MODS[tab];
         int col = index % 2;
-        float y = top() + 32;
+        float y = top() + 32 - scroll;
         for (int i = col; i < index; i += 2) {
             y += 34 + settings(mods[i]) * 14 * slide[mods[i]];
         }
@@ -76,6 +132,8 @@ class LimxMenu extends Screen {
         float step = Math.min(1f, (now - last) / 1e9f * 14);
         last = now;
         open = approach(open, 1, step);
+        tabAnim = approach(tabAnim, 1, step * 0.8f);
+        scroll = Math.min(scroll, maxScroll());
         for (int i = 0; i < NAMES.length; i++) {
             knob[i] = approach(knob[i], on(i) ? 1 : 0, step);
             slide[i] = approach(slide[i], expanded[i] ? 1 : 0, step);
@@ -97,6 +155,9 @@ class LimxMenu extends Screen {
         g.drawString(font, TAB_NAMES[tab], x + 78, y + 12, 0xFFFFFFFF, true);
         key(g, "✕", x + 298, y + 8, 18, false);
 
+        g.enableScissor(x + 74, y + 30, x + 322, y + 208);
+        g.pose().pushMatrix();
+        g.pose().translate((1 - tabAnim) * 40, 0);
         if (tab < 3) {
             for (int i = 0; i < TAB_MODS[tab].length; i++) {
                 card(g, i);
@@ -114,6 +175,12 @@ class LimxMenu extends Screen {
                     0xFFFFFFFF, false);
                 g.drawString(font, "✕", x + 306, by + 6, 0xFFFF4D5E, false);
             }
+        } else if (tab == 4) {
+            for (int i = 0; i < boxes.length; i++) {
+                g.drawString(font, CMD_NAMES[i], x + 82, y + 33 + i * 34,
+                    0xFFC9C3D6, false);
+                boxes[i].render(g, mx, my, delta);
+            }
         } else {
             for (int i = 0; i < COLORS.length; i++) {
                 int bx = x + 78 + (i % 2) * 122;
@@ -125,6 +192,8 @@ class LimxMenu extends Screen {
                 }
             }
         }
+        g.pose().popMatrix();
+        g.disableScissor();
         g.pose().popMatrix();
     }
 
@@ -172,11 +241,14 @@ class LimxMenu extends Screen {
         }
         for (int i = 0; i < TAB_NAMES.length; i++) {
             if (inside(mx, my, x + 6, y + 32 + i * 24, 58, 18)) {
-                tab = i;
+                select(i);
                 return true;
             }
         }
-        if (tab < 3) {
+        if (my < y + 30 || my > y + 208) return true;
+        if (tab == 4) {
+            super.mouseClicked(event, doubleClick);
+        } else if (tab < 3) {
             for (int i = 0; i < TAB_MODS[tab].length; i++) {
                 int mod = TAB_MODS[tab][i];
                 int[] p = cardPos(i);

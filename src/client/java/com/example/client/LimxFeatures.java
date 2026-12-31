@@ -1,0 +1,242 @@
+package com.example.client;
+
+import static com.example.client.ExampleModClient.*;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.nio.file.Files;
+import java.util.List;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import org.lwjgl.glfw.GLFW;
+
+final class LimxFeatures {
+    // 0 grief join, 1 auto command, 2 auto sell, 3 report
+    static final String[] cmds = {"", "", "", "report %s"};
+    private static final List<String> RISKY = List.of("spawn", "home", "hub",
+        "lobby", "tpa", "tpaccept", "tpahere", "kit", "kill", "suicide",
+        "drop", "sell", "an");
+    private static final int[] MINUTES = {1, 5, 10, 30};
+
+    private static int fightTicks = 0;
+    private static int joinTimer = 0;
+    private static boolean joined = false;
+    private static int autoTicks = 0;
+    private static int sellTicks = 0;
+    private static String killer = null;
+    private static String attacker = null;
+    private static int attackerTicks = 0;
+    private static boolean dead = false;
+
+    private static final int[][] offset = new int[6][2];
+    private static int dragging = -1;
+    private static boolean wasPressed = false;
+    private static double lastX, lastY;
+    private static final int[][] rects = new int[6][4];
+
+    static void fight() {
+        fightTicks = 600;
+    }
+
+    static void init(KeyMapping.Category category) {
+        loadFiles();
+        KeyMapping report = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+            "LimX: Quick Report", InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_H, category));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+            .END_CLIENT_TICK.register(mc -> {
+                while (report.consumeClick()) {
+                    if (on(26) && killer != null) {
+                        send(mc, cmds[3].replace("%s", killer));
+                        killer = null;
+                    }
+                }
+            });
+
+        ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
+            String name = command.split(" ")[0].toLowerCase();
+            if (on(24) && fightTicks > 0 && RISKY.contains(name)) {
+                say("PvP Safe: /" + name + " заблокирована, идёт бой");
+                return false;
+            }
+            return true;
+        });
+
+        ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (!on(16) || mc.player == null) return message;
+            String own = mc.getUser().getName();
+            String text = message.getString();
+            return text.contains(own)
+                ? Component.literal(text.replace(own, "Player")) : message;
+        });
+
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            var server = client.getCurrentServer();
+            if (!joined && on(25) && server != null
+                    && server.ip.toLowerCase().contains("reallyworld")) {
+                joinTimer = 60;
+            }
+            joined = true;
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            joined = false;
+            joinTimer = 0;
+            fightTicks = 0;
+            killer = null;
+        });
+    }
+
+    static void tick(Minecraft mc) {
+        if (mc.player == null) return;
+        if (fightTicks > 0) fightTicks--;
+        if (attackerTicks > 0) attackerTicks--;
+
+        var source = mc.player.getLastDamageSource();
+        if (source != null && source.getEntity() instanceof Player other
+                && other != mc.player) {
+            attacker = other.getGameProfile().name();
+            attackerTicks = 200;
+            if (mc.player.hurtTime > 0) fight();
+        }
+        boolean isDead = mc.player.isDeadOrDying();
+        if (isDead && !dead) {
+            fightTicks = 0;
+            if (on(26) && attackerTicks > 0) {
+                killer = attacker;
+                say("Тебя убил " + (on(16) ? "игрок" : killer)
+                    + ". Жалоба: кнопка H");
+            }
+        }
+        dead = isDead;
+
+        if (joinTimer > 0 && --joinTimer == 0) send(mc, cmds[0]);
+
+        if (on(27)) {
+            if (++autoTicks >= MINUTES[set[11]] * 1200) {
+                autoTicks = 0;
+                send(mc, cmds[1]);
+            }
+        } else {
+            autoTicks = 0;
+        }
+        if (on(28)) {
+            if (++sellTicks >= MINUTES[set[12]] * 1200) {
+                sellTicks = 0;
+                send(mc, cmds[2]);
+            }
+        } else {
+            sellTicks = 0;
+        }
+    }
+
+    private static void send(Minecraft mc, String command) {
+        String text = command.trim();
+        if (text.startsWith("/")) text = text.substring(1);
+        if (text.isEmpty() || mc.getConnection() == null) return;
+        mc.getConnection().sendCommand(text);
+    }
+
+    private static void say(String text) {
+        var player = Minecraft.getInstance().player;
+        if (player != null) {
+            player.displayClientMessage(Component.literal(text), false);
+        }
+    }
+
+    // HUD dragging while the chat is open
+    static void dragHud(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof ChatScreen)) {
+            if (dragging >= 0) saveHud();
+            dragging = -1;
+            wasPressed = false;
+            return;
+        }
+        double mx = mc.mouseHandler.xpos() * g.guiWidth()
+            / mc.getWindow().getScreenWidth();
+        double my = mc.mouseHandler.ypos() * g.guiHeight()
+            / mc.getWindow().getScreenHeight();
+        boolean pressed = mc.mouseHandler.isLeftPressed();
+        if (pressed && !wasPressed) {
+            for (int i = 0; i < rects.length; i++) {
+                int[] r = rects[i];
+                if (mx >= r[0] && mx < r[0] + r[2]
+                        && my >= r[1] && my < r[1] + r[3]) {
+                    dragging = i;
+                    lastX = mx;
+                    lastY = my;
+                }
+            }
+        }
+        if (pressed && dragging >= 0) {
+            int dx = (int) (mx - lastX), dy = (int) (my - lastY);
+            offset[dragging][0] += dx;
+            offset[dragging][1] += dy;
+            lastX += dx;
+            lastY += dy;
+        }
+        if (!pressed && dragging >= 0) {
+            saveHud();
+            dragging = -1;
+        }
+        wasPressed = pressed;
+    }
+
+    static void begin(GuiGraphics g, int id, int x, int y, int w, int h) {
+        rects[id] = new int[] {x + offset[id][0], y + offset[id][1], w, h};
+        g.pose().pushMatrix();
+        g.pose().translate(offset[id][0], offset[id][1]);
+        if (Minecraft.getInstance().screen instanceof ChatScreen) {
+            g.fill(x, y, x + w, y + h, 0x30FFFFFF);
+        }
+    }
+
+    static void end(GuiGraphics g) {
+        g.pose().popMatrix();
+    }
+
+    static void saveCmds() {
+        try {
+            Files.write(file("limx_cmd.txt"), List.of(cmds));
+        } catch (Exception e) {
+            System.out.println("LimX: команды не сохранены " + e);
+        }
+    }
+
+    private static void saveHud() {
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (int[] o : offset) sb.append(o[0]).append(',').append(o[1]).append(',');
+            Files.writeString(file("limx_hud.txt"), sb.toString());
+        } catch (Exception e) {
+            System.out.println("LimX: HUD не сохранён " + e);
+        }
+    }
+
+    private static void loadFiles() {
+        try {
+            var lines = Files.readAllLines(file("limx_cmd.txt"));
+            for (int i = 0; i < Math.min(cmds.length, lines.size()); i++) {
+                cmds[i] = lines.get(i);
+            }
+        } catch (Exception e) {
+            System.out.println("LimX: команды по умолчанию");
+        }
+        try {
+            String[] d = Files.readString(file("limx_hud.txt")).split(",");
+            for (int i = 0; i < offset.length * 2 && i < d.length; i++) {
+                offset[i / 2][i % 2] = Integer.parseInt(d[i].trim());
+            }
+        } catch (Exception e) {
+            System.out.println("LimX: HUD по умолчанию");
+        }
+    }
+}

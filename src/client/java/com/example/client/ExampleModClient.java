@@ -41,16 +41,19 @@ public class ExampleModClient implements ClientModInitializer {
         EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
         EquipmentSlot.MAINHAND};
 
-    static final int[] SET_MOD = {14, 14, 10, 8, 8, 15, 15, 15, 16, 16, 16};
+    static final int[] SET_MOD = {14, 14, 10, 8, 8, 15, 15, 15, 16, 16, 16,
+        27, 28};
     static final String[] SET_NAME = {"Вид", "Густота", "Размер", "Длина",
         "Отступ", "Боссбар", "Таблица", "Эффекты", "Координаты", "Метки",
-        "Таблица"};
+        "Таблица", "Интервал", "Интервал"};
     static final String[][] SET_OPT = {
         {"Пыль", "Искры", "Сердца"}, {"Мало", "Средне", "Много"},
         {"Малый", "Средний", "Большой"}, {"3", "4", "6"}, {"2", "4", "6"},
         {"Виден", "Скрыт"}, {"Видна", "Скрыта"}, {"Видны", "Скрыты"},
-        {"Скрыть", "Видно"}, {"Скрыть", "Видно"}, {"Скрыть", "Видно"}};
-    static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0};
+        {"Скрыть", "Видно"}, {"Скрыть", "Видно"}, {"Скрыть", "Видно"},
+        {"1 мин", "5 мин", "10 мин", "30 мин"},
+        {"1 мин", "5 мин", "10 мин", "30 мин"}};
+    static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1};
 
     record Mark(int x, int y, int z, String name, String place) {}
 
@@ -107,6 +110,7 @@ public class ExampleModClient implements ClientModInitializer {
         hideable(VanillaHudElements.BOSS_BAR, () -> on(15) && set[5] == 1);
         hideable(VanillaHudElements.SCOREBOARD,
             () -> (on(15) && set[6] == 1) || streamer(10));
+        hideable(VanillaHudElements.PLAYER_LIST, () -> on(16));
         hideable(VanillaHudElements.STATUS_EFFECTS,
             () -> on(15) && set[7] == 1);
 
@@ -117,11 +121,19 @@ public class ExampleModClient implements ClientModInitializer {
             GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
         KeyMapping swap = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "LimX: Swap тотема", InputConstants.Type.KEYSYM,
+            "LimX: круговое меню Swap", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_G, category));
+        LimxFeatures.init(category);
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
             var inside = stack.get(DataComponents.CONTAINER);
             if (!on(21) || inside == null) return;
+            var window = Minecraft.getInstance().getWindow();
+            if (!InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
+                    && !InputConstants.isKeyDown(window,
+                        GLFW.GLFW_KEY_RIGHT_SHIFT)) {
+                lines.add(Component.literal("Shift: что внутри"));
+                return;
+            }
             for (ItemStack item : inside.nonEmptyItems()) {
                 lines.add(Component.literal(item.getCount() + "x "
                     + item.getHoverName().getString()));
@@ -130,13 +142,19 @@ public class ExampleModClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (menu.consumeClick()) mc.setScreen(new LimxMenu());
-            while (swap.consumeClick()) swapTotem(mc);
+            while (swap.consumeClick()) {
+                if (on(23) && mc.player != null) mc.setScreen(new SwapMenu());
+            }
             tick(mc);
+            LimxFeatures.tick(mc);
         });
 
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && entity instanceof LivingEntity) {
                 hitTicks = 8;
+                if (entity instanceof net.minecraft.world.entity.player.Player) {
+                    LimxFeatures.fight();
+                }
                 if (on(9)) {
                     for (int i = 0; i < 12; i++) {
                         level.addParticle(ParticleTypes.CRIT, entity.getX(),
@@ -191,20 +209,6 @@ public class ExampleModClient implements ClientModInitializer {
         }
         wasDead = dead;
         extras(mc, dust);
-    }
-
-    private void swapTotem(Minecraft mc) {
-        if (!on(23) || mc.player == null || mc.gameMode == null) return;
-        if (mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) return;
-        for (int i = 0; i < 36; i++) {
-            if (!mc.player.getInventory().getItem(i)
-                    .is(Items.TOTEM_OF_UNDYING)) continue;
-            int slot = i < 9 ? 36 + i : i;
-            mc.gameMode.handleInventoryMouseClick(
-                mc.player.inventoryMenu.containerId, slot, 40,
-                ClickType.SWAP, mc.player);
-            return;
-        }
     }
 
     private void extras(Minecraft mc, DustParticleOptions dust) {
@@ -280,6 +284,8 @@ public class ExampleModClient implements ClientModInitializer {
         int cx = g.guiWidth() / 2;
         int cy = g.guiHeight() / 2;
 
+        LimxFeatures.dragHud(g);
+        LimxFeatures.begin(g, 0, 6, 6, 160, 40);
         if (on(0) || on(5)) {
             String s = on(0) ? "LimX  |  " + mc.getFps() + " FPS" : "LimX";
             if (on(5) && mc.getConnection() != null) {
@@ -294,6 +300,8 @@ public class ExampleModClient implements ClientModInitializer {
                 + "  " + mc.player.getBlockZ(), 6, y);
             y += 22;
         }
+        LimxFeatures.end(g);
+        LimxFeatures.begin(g, 1, 6, 50, 130, 40);
         if (on(4)) {
             for (MobEffectInstance e : mc.player.getActiveEffects()) {
                 if (nightAdded && e.getEffect().equals(MobEffects.NIGHT_VISION)) continue;
@@ -306,6 +314,8 @@ public class ExampleModClient implements ClientModInitializer {
             }
         }
 
+        LimxFeatures.end(g);
+        LimxFeatures.begin(g, 2, 6, cy - 20, 50, 90);
         int armorY = cy - 20;
         boolean broken = false;
         for (EquipmentSlot slot : SLOTS) {
@@ -326,6 +336,8 @@ public class ExampleModClient implements ClientModInitializer {
             }
         }
 
+        LimxFeatures.end(g);
+        LimxFeatures.begin(g, 4, g.guiWidth() - 170, g.guiHeight() - 62, 166, 58);
         if (on(17)) {
             int ix = g.guiWidth() - 170;
             int iy = g.guiHeight() - 62;
@@ -339,6 +351,7 @@ public class ExampleModClient implements ClientModInitializer {
             }
         }
 
+        LimxFeatures.end(g);
         if (on(11) && mc.player.getHealth() <= 6) {
             g.drawCenteredString(mc.font, "МАЛО ЗДОРОВЬЯ!", cx, cy - 40,
                 0xFFFF4D5E);
@@ -378,6 +391,7 @@ public class ExampleModClient implements ClientModInitializer {
             row++;
         }
 
+        LimxFeatures.begin(g, 3, g.guiWidth() - 64, 60, 60, 58);
         if (on(6)) {
             int x = g.guiWidth() - 64;
             key(g, "W", x + 20, 60, 18, mc.options.keyUp.isDown());
@@ -386,6 +400,8 @@ public class ExampleModClient implements ClientModInitializer {
             key(g, "D", x + 40, 80, 18, mc.options.keyRight.isDown());
             key(g, "SPACE", x, 100, 58, mc.options.keyJump.isDown());
         }
+        LimxFeatures.end(g);
+        LimxFeatures.begin(g, 5, cx + 14, cy + 14, 120, 36);
         if (on(2) && mc.hitResult instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity target) {
             int x = cx + 14;
@@ -400,6 +416,7 @@ public class ExampleModClient implements ClientModInitializer {
             g.fill(x + 8, ty + 29, x + w - 8, ty + 32, 0xFF2A2533);
             g.fill(x + 8, ty + 29, x + 8 + (int) ((w - 16) * hp), ty + 32, accent);
         }
+        LimxFeatures.end(g);
     }
 
     static void box(GuiGraphics g, int x, int y, int w, int h, int color) {
