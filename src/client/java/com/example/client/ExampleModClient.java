@@ -120,7 +120,7 @@ public class ExampleModClient implements ClientModInitializer {
             "Меню LimX", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
-        KeyMapping swap = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        KeyMapping swap = LimxFeatures.swapKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
             "LimX: круговое меню Swap", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_G, category));
         LimxFeatures.init(category);

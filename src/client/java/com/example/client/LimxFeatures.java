@@ -14,12 +14,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.player.Player;
 import org.lwjgl.glfw.GLFW;
 
 final class LimxFeatures {
-    // 0 grief join, 1 auto command, 2 auto sell, 3 report
-    static final String[] cmds = {"", "", "", "report %s"};
+    // 0 grief join, 1 auto command, 2 auto sell, 3 report, 4-6 key commands
+    static final String[] cmds = {"", "", "", "report %s", "", "", ""};
+    static KeyMapping swapKey;
+    static KeyMapping reportKey;
+    static KeyMapping pearlKey;
+    static KeyMapping rocketKey;
+    static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
         "lobby", "tpa", "tpaccept", "tpahere", "kit", "kill", "suicide",
         "drop", "sell", "an");
@@ -47,12 +55,25 @@ final class LimxFeatures {
 
     static void init(KeyMapping.Category category) {
         loadFiles();
-        KeyMapping report = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "LimX: Quick Report", InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_H, category));
+        reportKey = bind("LimX: Quick Report", GLFW.GLFW_KEY_H, category);
+        int none = InputConstants.UNKNOWN.getValue();
+        pearlKey = bind("LimX: Click Pearl", none, category);
+        rocketKey = bind("LimX: Click Firework", none, category);
+        for (int i = 0; i < commandKeys.length; i++) {
+            commandKeys[i] = bind("LimX: команда " + (i + 1), none, category);
+        }
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
             .END_CLIENT_TICK.register(mc -> {
-                while (report.consumeClick()) {
+                while (pearlKey.consumeClick()) {
+                    if (on(29)) useFromHotbar(mc, Items.ENDER_PEARL);
+                }
+                while (rocketKey.consumeClick()) {
+                    if (on(30)) useFromHotbar(mc, Items.FIREWORK_ROCKET);
+                }
+                for (int i = 0; i < commandKeys.length; i++) {
+                    while (commandKeys[i].consumeClick()) send(mc, cmds[4 + i]);
+                }
+                while (reportKey.consumeClick()) {
                     if (on(26) && killer != null) {
                         send(mc, cmds[3].replace("%s", killer));
                         killer = null;
@@ -92,6 +113,31 @@ final class LimxFeatures {
             fightTicks = 0;
             killer = null;
         });
+    }
+
+    private static KeyMapping bind(String name, int key,
+            KeyMapping.Category category) {
+        return KeyBindingHelper.registerKeyBinding(new KeyMapping(
+            name, InputConstants.Type.KEYSYM, key, category));
+    }
+
+    // one press, one use: switch to the item, use it, switch back
+    private static void useFromHotbar(Minecraft mc, Item item) {
+        if (mc.player == null || mc.gameMode == null) return;
+        if (mc.player.getOffhandItem().is(item)) {
+            mc.gameMode.useItem(mc.player, InteractionHand.OFF_HAND);
+            return;
+        }
+        var inventory = mc.player.getInventory();
+        for (int i = 0; i < 9; i++) {
+            if (!inventory.getItem(i).is(item)) continue;
+            int previous = inventory.getSelectedSlot();
+            inventory.setSelectedSlot(i);
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            inventory.setSelectedSlot(previous);
+            return;
+        }
+        say("В хотбаре нет нужного предмета");
     }
 
     static void tick(Minecraft mc) {
