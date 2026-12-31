@@ -37,8 +37,8 @@ final class LimxFeatures {
     static KeyMapping swordKey;
     private static final String[] SWORDS = {"black", "red", "white", "blue"};
     // per-module toggle keys, 0 = not bound
-    static final int[] binds = new int[33];
-    private static final boolean[] held = new boolean[33];
+    static final int[] binds = new int[34];
+    private static final boolean[] held = new boolean[34];
     private static int savedFov = -1;
     static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
