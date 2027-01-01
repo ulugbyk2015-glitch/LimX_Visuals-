@@ -35,10 +35,12 @@ final class LimxFeatures {
     static KeyMapping rocketKey;
     static KeyMapping zoomKey;
     static KeyMapping swordKey;
+    static KeyMapping joinKey;
+    private static final int[] DELAYS = {60, 100, 200, 400};
     private static final String[] SWORDS = {"black", "red", "white", "blue"};
     // per-module toggle keys, 0 = not bound
-    static final int[] binds = new int[35];
-    private static final boolean[] held = new boolean[35];
+    static final int[] binds = new int[36];
+    private static final boolean[] held = new boolean[36];
     private static int savedFov = -1;
     static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
@@ -82,6 +84,7 @@ final class LimxFeatures {
         rocketKey = bind("LimX: Click Firework", none, category);
         zoomKey = bind("LimX: Zoom (держать)", none, category);
         swordKey = bind("LimX: следующий меч", none, category);
+        joinKey = bind("LimX: зайти на гриф", none, category);
         var container = FabricLoader.getInstance().getModContainer("limx")
             .orElseThrow();
         for (String color : SWORDS) {
@@ -131,9 +134,8 @@ final class LimxFeatures {
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             var server = client.getCurrentServer();
-            if (!joined && on(25) && server != null
-                    && server.ip.toLowerCase().contains("reallyworld")) {
-                joinTimer = 60;
+            if (!joined && on(25)) {
+                joinTimer = DELAYS[set[26]];
             }
             joined = true;
         });
@@ -217,7 +219,8 @@ final class LimxFeatures {
         }
         dead = isDead;
 
-        if (joinTimer > 0 && --joinTimer == 0) send(mc, cmds[0]);
+        if (joinTimer > 0 && --joinTimer == 0) join(mc);
+        while (joinKey.consumeClick()) join(mc);
 
         if (on(27)) {
             if (++autoTicks >= MINUTES[set[11]] * 1200) {
@@ -235,6 +238,16 @@ final class LimxFeatures {
         } else {
             sellTicks = 0;
         }
+    }
+
+    // sends the saved command once and says what happened
+    private static void join(Minecraft mc) {
+        if (cmds[0].trim().isEmpty()) {
+            say("Авто-гриф: впиши команду в меню, вкладка «Команды»");
+            return;
+        }
+        say("Авто-гриф: отправляю " + cmds[0].trim());
+        send(mc, cmds[0]);
     }
 
     private static void send(Minecraft mc, String command) {

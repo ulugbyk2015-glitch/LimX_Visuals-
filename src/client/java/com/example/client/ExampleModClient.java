@@ -42,12 +42,13 @@ public class ExampleModClient implements ClientModInitializer {
         EquipmentSlot.MAINHAND};
 
     static final int[] SET_MOD = {14, 14, 10, 8, 8, 15, 15, 15, 16, 16, 16,
-        27, 28, -1, -1, 33, 33, 33, 33, 33, 34, 34};
+        27, 28, -1, -1, 33, 33, 33, 33, 33, 34, 34, 35, 35, 35, 35, 25};
     static final String[] SET_NAME = {"Вид", "Густота", "Размер", "Длина",
         "Отступ", "Боссбар", "Таблица", "Эффекты", "Координаты", "Метки",
         "Таблица", "Интервал", "Интервал", "Снег", "Меч",
         "Вбок", "Высота", "Дальше", "Размер", "Взмах",
-        "Откуда", "Высота"};
+        "Откуда", "Высота",
+        "Погода", "Время", "Фильтр", "Виньетка", "Задержка"};
     static final String[][] SET_OPT = {
         {"Пыль", "Искры", "Сердца"}, {"Мало", "Средне", "Много"},
         {"Малый", "Средний", "Большой"}, {"3", "4", "6"}, {"2", "4", "6"},
@@ -61,9 +62,13 @@ public class ExampleModClient implements ClientModInitializer {
         {"-0.2", "-0.1", "0", "+0.1", "+0.2"},
         {"50%", "70%", "85%", "100%", "115%", "130%", "150%"},
         {"Обычный", "Рубящий", "Вертушка", "Укол"},
-        {"Снизу", "Сверху"}, {"16", "32", "64"}};
+        {"Снизу", "Сверху"}, {"16", "32", "64"},
+        {"Ясно", "Дождь", "Снег", "Гроза"},
+        {"Сервер", "Утро", "День", "Закат", "Ночь"},
+        {"Нет", "Тёплый", "Холодный", "Кино", "Сумерки"},
+        {"выкл", "вкл"}, {"3 с", "5 с", "10 с", "20 с"}};
     static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0,
-        2, 2, 2, 3, 0, 0, 1};
+        2, 2, 2, 3, 0, 0, 1, 0, 0, 0, 0, 1};
 
     record Mark(int x, int y, int z, String name, String place) {}
 
@@ -114,6 +119,9 @@ public class ExampleModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         load();
+        HudElementRegistry.addFirst(
+            Identifier.fromNamespaceAndPath("limx", "filter"),
+            (graphics, tickCounter) -> LimxWeather.overlay(graphics));
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("limx", "hud"),
             (graphics, tickCounter) -> hud(graphics));
@@ -157,6 +165,7 @@ public class ExampleModClient implements ClientModInitializer {
             }
             tick(mc);
             LimxFeatures.tick(mc);
+            LimxWeather.tick(mc);
         });
 
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {

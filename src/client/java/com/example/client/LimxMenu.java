@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 class LimxMenu extends Screen {
     static final String[] TAB_NAMES = {"Visuals", "HUD", "Utilities",
         "Метки", "Команды", "Цвет", "Клавиши"};
-    static final int[][] TAB_MODS = {{34, 33, 7, 8, 9, 10, 14, 18, 19, 20},
+    static final int[][] TAB_MODS = {{35, 34, 33, 7, 8, 9, 10, 14, 18, 19, 20},
         {0, 1, 2, 3, 4, 5, 6, 17, 31},
         {32, 11, 12, 13, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}};
     static final String[] NAMES = {"Плашка", "Координаты", "Target HUD",
@@ -20,7 +20,7 @@ class LimxMenu extends Screen {
         "Trails", "NoRender", "Streamer", "Инвентарь", "Target ESP",
         "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap",
         "PvP Safe", "Авто-гриф", "Quick Report", "AutoCommand",
-        "Автопродажа", "Click Pearl", "Firework", "Инфо", "Sprint", "Руки", "Чанки"};
+        "Автопродажа", "Click Pearl", "Firework", "Инфо", "Sprint", "Руки", "Чанки", "Weather"};
     static final String[] DESC = {"FPS и название", "Где ты стоишь",
         "Здоровье цели", "Прочность вещей", "Таймеры зелий",
         "Задержка сети", "WASD на экране", "Отметка удара",
@@ -31,7 +31,7 @@ class LimxMenu extends Screen {
         "Ночное зрение", "Shift: содержимое", "Лук и жемчуг",
         "Круг: кнопка G", "Блок команд в бою", "Заход на гриф",
         "Жалоба: кнопка H", "Команда по таймеру", "Sell по таймеру", "Жемчуг по кнопке",
-        "Ракета по кнопке", "Время и тотемы", "Авто-бег", "Вид рук и взмах", "Плавное появление"};
+        "Ракета по кнопке", "Время и тотемы", "Авто-бег", "Вид рук и взмах", "Плавное появление", "Погода и фильтры"};
 
     private static final String[] CMD_NAMES = {"Гриф (Авто-гриф)",
         "AutoCommand (таймер)", "Автопродажа", "Жалоба (%s = ник)",
@@ -39,7 +39,7 @@ class LimxMenu extends Screen {
         "Команда 3 (по кнопке)"};
     private static final String[] KEY_NAMES = {"Swap", "Click Pearl",
         "Firework", "Quick Report", "Команда 1", "Команда 2", "Команда 3",
-        "Zoom", "Следующий меч"};
+        "Zoom", "Следующий меч", "Зайти на гриф"};
     private net.minecraft.client.KeyMapping waiting;
     private int hovered = -1;
 
@@ -229,14 +229,14 @@ class LimxMenu extends Screen {
         } else if (tab == 6) {
             var keys = keys();
             for (int i = 0; i < keys.length; i++) {
-                int by = y + 32 + i * 19;
-                box(g, x + 78, by, 240, 18, 0xFF1C1923);
-                g.drawString(font, KEY_NAMES[i], x + 84, by + 6,
+                int by = y + 32 + i * 17;
+                box(g, x + 78, by, 240, 16, 0xFF1C1923);
+                g.drawString(font, KEY_NAMES[i], x + 84, by + 4,
                     0xFFFFFFFF, false);
                 String label = waiting == keys[i] ? "Нажми клавишу..."
                     : keys[i].isUnbound() ? "не назначена"
                     : keys[i].getTranslatedKeyMessage().getString();
-                g.drawString(font, label, x + 312 - font.width(label), by + 6,
+                g.drawString(font, label, x + 312 - font.width(label), by + 4,
                     accent, false);
             }
         } else {
@@ -268,7 +268,8 @@ class LimxMenu extends Screen {
             LimxFeatures.pearlKey, LimxFeatures.rocketKey,
             LimxFeatures.reportKey, LimxFeatures.commandKeys[0],
             LimxFeatures.commandKeys[1], LimxFeatures.commandKeys[2],
-            LimxFeatures.zoomKey, LimxFeatures.swordKey};
+            LimxFeatures.zoomKey, LimxFeatures.swordKey,
+            LimxFeatures.joinKey};
     }
 
     @Override
@@ -404,7 +405,7 @@ class LimxMenu extends Screen {
         if (tab == 6) {
             var keys = keys();
             for (int i = 0; i < keys.length; i++) {
-                if (inside(mx, my, x + 78, y + 32 + i * 19, 240, 18)) {
+                if (inside(mx, my, x + 78, y + 32 + i * 17, 240, 16)) {
                     waiting = keys[i];
                 }
             }
