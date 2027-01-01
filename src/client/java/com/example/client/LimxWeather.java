@@ -2,9 +2,12 @@ package com.example.client;
 
 import static com.example.client.ExampleModClient.*;
 
+import com.example.client.mixin.ParticleAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Client-side weather, time of day and screen filters. Only you see them. */
 final class LimxWeather {
@@ -41,6 +44,7 @@ final class LimxWeather {
                     mc.player.getZ() + (Math.random() - 0.5) * 24,
                     0, -0.08, 0);
             }
+            settle(mc);
         }
         if (set[28] > 0 && !mc.isPaused()) {
             var type = switch (set[28]) {
@@ -62,6 +66,28 @@ final class LimxWeather {
         if (set[23] > 0) {
             mc.level.setTimeFromServer(mc.level.getGameTime(),
                 TIMES[set[23]], false);
+        }
+    }
+
+    // flakes that stay for a while on the ground and on water
+    private static void settle(Minecraft mc) {
+        int count = 2 << set[29];
+        for (int i = 0; i < count; i++) {
+            double x = mc.player.getX() + (Math.random() - 0.5) * 20;
+            double z = mc.player.getZ() + (Math.random() - 0.5) * 20;
+            int top = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING,
+                (int) Math.floor(x), (int) Math.floor(z));
+            if (Math.abs(top - mc.player.getY()) > 12) continue;
+            var below = BlockPos.containing(x, top - 1, z);
+            // a water surface is a little lower than a full block
+            boolean water = !mc.level.getFluidState(below).isEmpty();
+            double y = water ? top - 0.08 : top + 0.03;
+            var flake = mc.particleEngine.createParticle(
+                ParticleTypes.SNOWFLAKE, x, y, z, 0, 0, 0);
+            if (flake == null) continue;
+            ((ParticleAccessor) flake).limx$setGravity(0f);
+            flake.setParticleSpeed(0, 0, 0);
+            flake.setLifetime(120 + (int) (Math.random() * 80));
         }
     }
 

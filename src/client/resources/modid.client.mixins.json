@@ -5,7 +5,8 @@
 	"client": [
 		"ExampleClientMixin",
 		"HandMixin",
-		"ChunkRiseMixin"
+		"ChunkRiseMixin",
+		"ParticleAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
