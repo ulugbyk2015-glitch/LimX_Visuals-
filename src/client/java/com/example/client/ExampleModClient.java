@@ -42,14 +42,15 @@ public class ExampleModClient implements ClientModInitializer {
         EquipmentSlot.MAINHAND};
 
     static final int[] SET_MOD = {14, 14, 10, 8, 8, 15, 15, 15, 16, 16, 16,
-        27, 28, -1, -1, 33, 33, 33, 33, 33, 34, 34, 35, 35, 35, 35, 25, 35, 35, 35, 35};
+        27, 28, -1, -1, 33, 33, 33, 33, 33, 34, 34, 35, 35, 35, 35, 25, 35, 35, 35, 35, -1, -1, -1};
     static final String[] SET_NAME = {"Вид", "Густота", "Размер", "Длина",
         "Отступ", "Боссбар", "Таблица", "Эффекты", "Координаты", "Метки",
         "Таблица", "Интервал", "Интервал", "Снег", "Меч",
         "Вбок", "Высота", "Дальше", "Размер", "Взмах",
         "Откуда", "Высота",
         "Погода", "Время", "Фильтр", "Виньетка", "Задержка",
-        "Отражение", "Частицы", "Густота", "Сила фильтра"};
+        "Отражение", "Частицы", "Густота", "Сила фильтра",
+        "Размер меню", "Размер HUD", "Звуки меню"};
     static final String[][] SET_OPT = {
         {"Пыль", "Искры", "Сердца"}, {"Мало", "Средне", "Много"},
         {"Малый", "Средний", "Большой"}, {"3", "4", "6"}, {"2", "4", "6"},
@@ -70,9 +71,12 @@ public class ExampleModClient implements ClientModInitializer {
         {"выкл", "вкл"}, {"3 с", "5 с", "10 с", "20 с"},
         {"выкл", "слабое", "среднее", "сильное"},
         {"Нет", "Светлячки", "Лепестки", "Пепел", "Звёзды"},
-        {"Мало", "Средне", "Много"}, {"50%", "100%", "150%", "200%"}};
+        {"Мало", "Средне", "Много"}, {"50%", "100%", "150%", "200%"},
+        {"Крупное", "Обычное", "Мелкое"}, {"75%", "100%", "125%"},
+        {"выкл", "вкл"}};
     static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0,
-        2, 2, 2, 3, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1};
+        2, 2, 2, 3, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1,
+        0, 1, 1};
 
     record Mark(int x, int y, int z, String name, String place) {}
 
@@ -399,6 +403,10 @@ public class ExampleModClient implements ClientModInitializer {
         }
         LimxFeatures.end(g);
 
+        LimxFeatures.begin(g, 7, g.guiWidth() - 116, cy - 40, 110, 80);
+        if (on(36)) hotkeys(g, g.guiWidth() - 116, cy - 40);
+        LimxFeatures.end(g);
+
         if (on(11) && mc.player.getHealth() <= 6) {
             g.drawCenteredString(mc.font, "МАЛО ЗДОРОВЬЯ!", cx, cy - 40,
                 0xFFFF4D5E);
@@ -466,6 +474,38 @@ public class ExampleModClient implements ClientModInitializer {
         LimxFeatures.end(g);
     }
 
+    // modules and actions that have a key, with their state
+    private void hotkeys(GuiGraphics g, int x, int y) {
+        List<String> rows = new ArrayList<>();
+        for (int i = 0; i < LimxFeatures.binds.length; i++) {
+            int code = LimxFeatures.binds[i];
+            if (code <= 0) continue;
+            String key = InputConstants.Type.KEYSYM.getOrCreate(code)
+                .getDisplayName().getString();
+            rows.add("[" + key + "] " + LimxMenu.NAMES[i]
+                + (on(i) ? " +" : " -"));
+        }
+        KeyMapping[] actions = {LimxFeatures.swapKey, LimxFeatures.pearlKey,
+            LimxFeatures.rocketKey, LimxFeatures.zoomKey};
+        String[] names = {"Swap", "Pearl", "Firework", "Zoom"};
+        for (int i = 0; i < actions.length; i++) {
+            if (actions[i].isUnbound()) continue;
+            rows.add("[" + actions[i].getTranslatedKeyMessage().getString()
+                + "] " + names[i]);
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            line(g, rows.get(i), x, y + i * 20);
+        }
+    }
+
+    static void glow(GuiGraphics g, int x, int y, int w, int h) {
+        if (!on(37)) return;
+        for (int i = 3; i >= 1; i--) {
+            round(g, x - i, y - i, w + i * 2, h + i * 2, 5 + i,
+                0x18000000 | (accent & 0xFFFFFF));
+        }
+    }
+
     static void box(GuiGraphics g, int x, int y, int w, int h, int color) {
         round(g, x, y, w, h, 5, color);
     }
@@ -499,6 +539,7 @@ public class ExampleModClient implements ClientModInitializer {
 
     static void line(GuiGraphics g, String s, int x, int y) {
         var font = Minecraft.getInstance().font;
+        glow(g, x, y, font.width(s) + 16, 18);
         box(g, x, y, font.width(s) + 16, 18, 0xEC050506);
         round(g, x + 3, y + 4, 2, 10, 1, accent);
         g.drawString(font, s, x + 8, y + 5, 0xFFFFFFFF, true);

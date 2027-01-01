@@ -39,8 +39,8 @@ final class LimxFeatures {
     private static final int[] DELAYS = {60, 100, 200, 400};
     private static final String[] SWORDS = {"black", "red", "white", "blue"};
     // per-module toggle keys, 0 = not bound
-    static final int[] binds = new int[36];
-    private static final boolean[] held = new boolean[36];
+    static final int[] binds = new int[38];
+    private static final boolean[] held = new boolean[38];
     private static int savedFov = -1;
     static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
@@ -58,10 +58,10 @@ final class LimxFeatures {
     private static int attackerTicks = 0;
     private static boolean dead = false;
 
-    private static final int[][] offset = new int[7][2];
+    private static final int[][] offset = new int[8][2];
     private static int dragging = -1;
     private static double lastX, lastY;
-    private static final int[][] rects = new int[7][4];
+    private static final int[][] rects = new int[8][4];
 
     static void fight() {
         fightTicks = 600;
@@ -329,13 +329,37 @@ final class LimxFeatures {
         dragging = -1;
     }
 
+    private static final float[] HUD_SCALE = {0.75f, 1f, 1.25f};
+
     static void begin(GuiGraphics g, int id, int x, int y, int w, int h) {
-        rects[id] = new int[] {x + offset[id][0], y + offset[id][1], w, h};
+        float k = HUD_SCALE[set[32]];
+        // scale from the nearest screen edge so nothing slides off
+        float ax = x + w / 2f > g.guiWidth() * 0.6f ? x + w : x;
+        float ay = y + h / 2f > g.guiHeight() * 0.6f ? y + h : y;
+        rects[id] = new int[] {Math.round(ax + (x - ax) * k) + offset[id][0],
+            Math.round(ay + (y - ay) * k) + offset[id][1],
+            Math.round(w * k), Math.round(h * k)};
         g.pose().pushMatrix();
-        g.pose().translate(offset[id][0], offset[id][1]);
+        g.pose().translate(offset[id][0] + ax, offset[id][1] + ay);
+        g.pose().scale(k, k);
+        g.pose().translate(-ax, -ay);
         if (Minecraft.getInstance().screen instanceof ChatScreen) {
             g.fill(x, y, x + w, y + h, 0x30FFFFFF);
         }
+    }
+
+    static int[] hudOffsets() {
+        int[] flat = new int[offset.length * 2];
+        for (int i = 0; i < flat.length; i++) flat[i] = offset[i / 2][i % 2];
+        return flat;
+    }
+
+    static void setHudOffsets(String line) {
+        String[] d = line.split(",");
+        for (int i = 0; i < offset.length * 2 && i < d.length; i++) {
+            offset[i / 2][i % 2] = Integer.parseInt(d[i].trim());
+        }
+        saveHud();
     }
 
     static void end(GuiGraphics g) {

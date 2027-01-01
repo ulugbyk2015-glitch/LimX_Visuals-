@@ -10,9 +10,10 @@ import net.minecraft.network.chat.Component;
 
 class LimxMenu extends Screen {
     static final String[] TAB_NAMES = {"Visuals", "HUD", "Utilities",
-        "Метки", "Команды", "Цвет", "Клавиши"};
+        "Метки", "Команды", "Цвет", "Клавиши",
+        "Конфиг"};
     static final int[][] TAB_MODS = {{35, 34, 33, 7, 8, 9, 10, 14, 18, 19, 20},
-        {0, 1, 2, 3, 4, 5, 6, 17, 31},
+        {0, 1, 2, 3, 4, 5, 6, 17, 31, 36, 37},
         {32, 11, 12, 13, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}};
     static final String[] NAMES = {"Плашка", "Координаты", "Target HUD",
         "Броня", "Эффекты", "Пинг", "Клавиши", "Хитмаркер", "Прицел",
@@ -20,7 +21,7 @@ class LimxMenu extends Screen {
         "Trails", "NoRender", "Streamer", "Инвентарь", "Target ESP",
         "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap",
         "PvP Safe", "Авто-гриф", "Quick Report", "AutoCommand",
-        "Автопродажа", "Click Pearl", "Firework", "Инфо", "Sprint", "Руки", "Чанки", "Weather"};
+        "Автопродажа", "Click Pearl", "Firework", "Инфо", "Sprint", "Руки", "Чанки", "Weather", "Hotkeys", "Свечение"};
     static final String[] DESC = {"FPS и название", "Где ты стоишь",
         "Здоровье цели", "Прочность вещей", "Таймеры зелий",
         "Задержка сети", "WASD на экране", "Отметка удара",
@@ -31,7 +32,7 @@ class LimxMenu extends Screen {
         "Ночное зрение", "Shift: содержимое", "Лук и жемчуг",
         "Круг: кнопка G", "Блок команд в бою", "Заход на гриф",
         "Жалоба: кнопка H", "Команда по таймеру", "Sell по таймеру", "Жемчуг по кнопке",
-        "Ракета по кнопке", "Время и тотемы", "Авто-бег", "Вид рук и взмах", "Плавное появление", "Погода и фильтры"};
+        "Ракета по кнопке", "Время и тотемы", "Авто-бег", "Вид рук и взмах", "Плавное появление", "Погода и фильтры", "Список клавиш", "Вокруг плашек"};
 
     private static final String[] CMD_NAMES = {"Гриф (Авто-гриф)",
         "AutoCommand (таймер)", "Автопродажа", "Жалоба (%s = ник)",
@@ -109,6 +110,8 @@ class LimxMenu extends Screen {
     }
 
     private float zoom() {
+        if (set[31] == 1) return 1f;
+        if (set[31] == 2) return 0.85f;
         return Math.max(1f, Math.min(1.35f,
             Math.min((width - 12) / 328f, (height - 8) / 220f)));
     }
@@ -189,9 +192,9 @@ class LimxMenu extends Screen {
         round(g, x, y, 324, 214, 10, 0xF4100E14);
         g.fill(x + 70, y + 10, x + 71, y + 204, 0xFF2A2533);
         g.drawString(font, "LimX", x + 12, y + 12, accent, true);
-        round(g, x + 6, y + 32 + marker * 24, 58, 18, 6, accent);
+        round(g, x + 6, y + 32 + marker * 22, 58, 18, 6, accent);
         for (int i = 0; i < TAB_NAMES.length; i++) {
-            g.drawCenteredString(font, TAB_NAMES[i], x + 35, y + 37 + i * 24,
+            g.drawCenteredString(font, TAB_NAMES[i], x + 35, y + 37 + i * 22,
                 tab == i ? 0xFFFFFFFF : 0xFF8C859A);
         }
         g.drawString(font, TAB_NAMES[tab], x + 78, y + 12, 0xFFFFFFFF, true);
@@ -237,6 +240,25 @@ class LimxMenu extends Screen {
                     : keys[i].isUnbound() ? "не назначена"
                     : keys[i].getTranslatedKeyMessage().getString();
                 g.drawString(font, label, x + 312 - font.width(label), by + 4,
+                    accent, false);
+            }
+        } else if (tab == 7) {
+            for (int n = 1; n <= 3; n++) {
+                int by = y + 32 + (n - 1) * 26;
+                box(g, x + 78, by, 240, 22, 0xFF1C1923);
+                g.drawString(font, "Профиль " + n, x + 84, by + 7,
+                    0xFFFFFFFF, false);
+                key(g, "Сохранить", x + 170, by + 2, 70, false);
+                key(g, "Загрузить", x + 244, by + 2, 70,
+                    LimxProfiles.exists(n));
+            }
+            for (int i = 0; i < 3; i++) {
+                int by = y + 116 + i * 26;
+                box(g, x + 78, by, 240, 22, 0xFF1C1923);
+                g.drawString(font, SET_NAME[31 + i], x + 84, by + 7,
+                    0xFFFFFFFF, false);
+                String value = SET_OPT[31 + i][set[31 + i]];
+                g.drawString(font, value, x + 312 - font.width(value), by + 7,
                     accent, false);
             }
         } else {
@@ -389,6 +411,11 @@ class LimxMenu extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = unzoomX(event.x()), my = unzoomY(event.y());
+        if (set[33] == 1) {
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds
+                .SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.2f));
+        }
         boolean right = event.button() == 1;
         int x = left(), y = top();
         if (inside(mx, my, x + 298, y + 8, 18, 18)) {
@@ -396,7 +423,7 @@ class LimxMenu extends Screen {
             return true;
         }
         for (int i = 0; i < TAB_NAMES.length; i++) {
-            if (inside(mx, my, x + 6, y + 32 + i * 24, 58, 18)) {
+            if (inside(mx, my, x + 6, y + 32 + i * 22, 58, 18)) {
                 select(i);
                 return true;
             }
@@ -416,6 +443,22 @@ class LimxMenu extends Screen {
             set[14] = (set[14] + 1) % SET_OPT[14].length;
             save();
             LimxFeatures.applySword(minecraft);
+        } else if (tab == 7) {
+            for (int n = 1; n <= 3; n++) {
+                int by = y + 32 + (n - 1) * 26;
+                if (inside(mx, my, x + 170, by + 2, 70, 18)) {
+                    LimxProfiles.store(n);
+                }
+                if (inside(mx, my, x + 244, by + 2, 70, 18)) {
+                    LimxProfiles.apply(minecraft, n);
+                }
+            }
+            for (int i = 0; i < 3; i++) {
+                if (inside(mx, my, x + 78, y + 116 + i * 26, 240, 22)) {
+                    set[31 + i] = (set[31 + i] + 1) % SET_OPT[31 + i].length;
+                    save();
+                }
+            }
         } else if (tab == 4) {
             super.mouseClicked(new MouseButtonEvent(mx, my, event.buttonInfo()),
                 doubleClick);
