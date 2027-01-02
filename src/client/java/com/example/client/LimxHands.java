@@ -23,28 +23,36 @@ public final class LimxHands {
 
     // smoothed player movement, refreshed once per frame
     private static long last = 0;
-    private static float walk, fall, run, phase, breath;
+    private static float dt, walk, fall, run, swim, phase, breath;
+    private static final float[] raise = new float[2];
+
+    private static float ease(float from, float to, float speed) {
+        return from + (to - from) * (1 - (float) Math.exp(-speed * dt));
+    }
 
     private static void update(LocalPlayer player) {
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (now - last) / 1_000_000_000f);
-        if (dt < 0.002f) return; // the second hand of the same frame
+        float passed = (now - last) / 1_000_000_000f;
+        if (passed < 0.002f) return; // the second hand of the same frame
+        dt = Math.min(0.1f, passed);
         last = now;
         var v = player.getDeltaMovement();
         float speed = player.onGround()
             ? Math.min(1f, (float) Math.hypot(v.x, v.z) * 4) : 0;
         float vy = player.onGround() ? 0
             : Math.max(-1f, Math.min(1f, (float) v.y));
-        float blend = Math.min(1f, dt * 9);
-        walk += (speed - walk) * blend;
-        fall += (vy - fall) * blend;
-        run += ((player.isSprinting() ? 1 : 0) - run) * blend;
+        walk = ease(walk, speed, 6);
+        fall = ease(fall, vy, 6);
+        run = ease(run, player.isSprinting() ? 1 : 0, 5);
+        swim = ease(swim, player.isSwimming() ? 1 : 0, 4);
         phase += dt * (8 + 4 * run);
         breath += dt * 1.7f;
+        if (time < 1) time = Math.min(1, time + dt / LENGTH);
     }
 
     // sword combo: every quick hit in a row looks different
-    private static float lastAttack = 0;
+    private static final float LENGTH = 0.42f;
+    private static float time = 1, lastAttack = 0;
     private static long lastHit = 0;
     private static int combo = 0;
 
@@ -52,13 +60,15 @@ public final class LimxHands {
         boolean started = attack > 0
             && (lastAttack == 0 || attack < lastAttack - 0.3f);
         lastAttack = attack;
-        if (!started) return;
+        // let the last motion finish, a restart in the middle would jump
+        if (!started || time < 0.85f) return;
         long now = System.nanoTime();
         boolean jump = !player.onGround() && !player.isInWater()
             && player.getDeltaMovement().y < 0;
         if (jump) combo = 3;
         else combo = now - lastHit < 1_200_000_000L ? (combo + 1) % 3 : 0;
         lastHit = now;
+        time = 0;
     }
 
     // turns around the place where the hand is, not around the eyes
@@ -73,10 +83,13 @@ public final class LimxHands {
     }
 
     private static void strike(PoseStack pose, float side, ItemStack stack,
-            float attack, float k) {
-        float w = (float) Math.sin(Math.sqrt(attack) * Math.PI);
+            float t, float k) {
+        // both curves start and end at rest
+        float bell = (float) Math.sin(Math.PI * Math.pow(t, 0.75));
+        float w = bell * bell;
         // first a short lift back, then the blow
-        float chop = (float) Math.sin(attack * Math.PI * 2);
+        float chop = (float) (Math.sin(t * Math.PI * 2)
+            * Math.sin(t * Math.PI));
         if (stack.is(ItemTags.SWORDS)) {
             switch (combo) {
                 case 0 -> {                                   // slash
@@ -122,36 +135,58 @@ public final class LimxHands {
             ItemStack stack, float attack, float equip) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
-        update(player);
         float k = STRENGTH[set[35]];
         boolean main = hand == InteractionHand.MAIN_HAND;
-        if (main) count(player, attack);
         float side = main == (player.getMainArm() == HumanoidArm.RIGHT)
             ? 1 : -1;
 
-        if (player.isSwimming()) {
-            // breaststroke: both arms reach forward and sweep aside
-            float s = (float) Math.sin(breath * 2.4f);
-            float c = (float) Math.cos(breath * 2.4f);
-            pose.translate(side * (0.08f + 0.2f * s) * k, 0.06f * c * k,
-                -0.25f * c * k);
-            turn(pose, side, -8 * c * k, -22 * s * k, -14 * s * k);
-        } else {
-            // breathing, steps (hands move in turn) and jumping
-            float step = (float) Math.sin(phase) * side * walk;
-            // empty arms swing wider when running
-            float pump = stack.isEmpty() ? run : 0;
-            pose.translate(0.012f * step * k,
-                ((float) Math.sin(breath + side) * 0.008f
-                    + Math.abs(step) * 0.035f - fall * 0.09f) * k,
-                (0.05f + 0.12f * pump) * step * k);
-            turn(pose, side, (-9 * run + 14 * pump * step) * k, 0,
-                5 * run * k);
-        }
+        // further from the camera, so the arm does not fill the screen
+        pose.translate(side * 0.12f, -0.06f, -0.22f);
+
+        // breathing, steps (hands move in turn) and jumping
+        float land = 1 - swim;
+        float step = (float) Math.sin(phase) * side * walk;
+        // empty arms swing wider when running
+        float pump = stack.isEmpty() ? run : 0;
+        pose.translate(0.012f * step * k * land,
+            ((float) Math.sin(breath + side) * 0.008f
+                + step * step * 0.03f - fall * 0.07f) * k * land,
+            (0.04f + 0.1f * pump) * step * k * land);
+        turn(pose, side, (-8 * run + 12 * pump * step) * k * land, 0,
+            4 * run * k * land);
+
+        // breaststroke: both arms reach forward and sweep aside
+        float s = (float) Math.sin(breath * 2.4f);
+        float c = (float) Math.cos(breath * 2.4f);
+        pose.translate(side * (0.06f + 0.16f * s) * k * swim,
+            0.05f * c * k * swim, -0.2f * c * k * swim);
+        turn(pose, side, -8 * c * k * swim, -20 * s * k * swim,
+            -12 * s * k * swim);
 
         // a new item is turned into the hand, not just raised
-        turn(pose, side, -35 * equip * k, 20 * equip * k, 28 * equip * k);
-        if (attack > 0) strike(pose, side, stack, attack, k);
+        turn(pose, side, -30 * equip * k, 16 * equip * k, 22 * equip * k);
+        if (main && time < 1) strike(pose, side, stack, time, k);
+    }
+
+    /** Called before a hand is drawn: updates the timers. */
+    public static void frame(InteractionHand hand, float attack) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!on(38) || player == null) return;
+        update(player);
+        if (hand == InteractionHand.MAIN_HAND) count(player, attack);
+    }
+
+    /** The main hand swing is animated by us, not by the game. */
+    public static float swing(InteractionHand hand, float attack) {
+        return on(38) && hand == InteractionHand.MAIN_HAND ? 0 : attack;
+    }
+
+    /** Softens the raising and lowering of items. */
+    public static float equip(InteractionHand hand, float value) {
+        if (!on(38)) return value;
+        int i = hand.ordinal();
+        raise[i] = ease(raise[i], value, 16);
+        return raise[i];
     }
 
     /** Which arm to draw for this hand in Better Hands, or null. */
@@ -168,7 +203,7 @@ public final class LimxHands {
         }
         if (stack.getItem() instanceof CrossbowItem) return null;
         // vanilla already draws the empty main hand
-        if (stack.isEmpty() && (main || set[34] == 1)) return null;
+        if (stack.isEmpty() && (main || set[34] == 0)) return null;
         return main ? player.getMainArm() : player.getMainArm().getOpposite();
     }
 
