@@ -12,7 +12,7 @@ class LimxMenu extends Screen {
     static final String[] TAB_NAMES = {"Visuals", "HUD", "Utilities",
         "Метки", "Команды", "Цвет", "Клавиши",
         "Конфиг"};
-    static final int[][] TAB_MODS = {{35, 34, 33, 7, 8, 9, 10, 14, 18, 19, 20},
+    static final int[][] TAB_MODS = {{35, 38, 34, 33, 7, 8, 9, 10, 14, 18, 19, 20},
         {0, 1, 2, 3, 4, 5, 6, 17, 31, 36, 37},
         {32, 11, 12, 13, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}};
     static final String[] NAMES = {"Плашка", "Координаты", "Target HUD",
@@ -21,7 +21,7 @@ class LimxMenu extends Screen {
         "Trails", "NoRender", "Streamer", "Инвентарь", "Target ESP",
         "China Hat", "Fullbright", "Шалкеры", "Траектории", "Swap",
         "PvP Safe", "Авто-гриф", "Quick Report", "AutoCommand",
-        "Автопродажа", "Click Pearl", "Firework", "Инфо", "Sprint", "Руки", "Чанки", "Weather", "Hotkeys", "Свечение"};
+        "Автопродажа", "Click Pearl", "Firework", "Инфо", "Sprint", "Руки", "Чанки", "Weather", "Hotkeys", "Свечение", "Better Hands"};
     static final String[] DESC = {"FPS и название", "Где ты стоишь",
         "Здоровье цели", "Прочность вещей", "Таймеры зелий",
         "Задержка сети", "WASD на экране", "Отметка удара",
@@ -32,7 +32,7 @@ class LimxMenu extends Screen {
         "Ночное зрение", "Shift: содержимое", "Лук и жемчуг",
         "Круг: кнопка G", "Блок команд в бою", "Заход на гриф",
         "Жалоба: кнопка H", "Команда по таймеру", "Sell по таймеру", "Жемчуг по кнопке",
-        "Ракета по кнопке", "Время и тотемы", "Авто-бег", "Вид рук и взмах", "Плавное появление", "Погода и фильтры", "Список клавиш", "Вокруг плашек"};
+        "Ракета по кнопке", "Время и тотемы", "Авто-бег", "Вид рук и взмах", "Плавное появление", "Погода и фильтры", "Список клавиш", "Вокруг плашек", "Живые руки"};
 
     private static final String[] CMD_NAMES = {"Гриф (Авто-гриф)",
         "AutoCommand (таймер)", "Автопродажа", "Жалоба (%s = ник)",
@@ -472,7 +472,7 @@ class LimxMenu extends Screen {
                     if (right || (gear && n > 0)) {
                         if (n > 0) expanded[mod] = !expanded[mod];
                     } else {
-                        enabled ^= 1L << mod;
+                        toggle(mod);
                         save();
                     }
                     return true;

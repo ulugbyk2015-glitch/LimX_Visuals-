@@ -39,8 +39,8 @@ final class LimxFeatures {
     private static final int[] DELAYS = {60, 100, 200, 400};
     private static final String[] SWORDS = {"black", "red", "white", "blue"};
     // per-module toggle keys, 0 = not bound
-    static final int[] binds = new int[38];
-    private static final boolean[] held = new boolean[38];
+    static final int[] binds = new int[39];
+    private static final boolean[] held = new boolean[39];
     private static int savedFov = -1;
     static final KeyMapping[] commandKeys = new KeyMapping[3];
     private static final List<String> RISKY = List.of("spawn", "home", "hub",
@@ -184,7 +184,7 @@ final class LimxFeatures {
             boolean down = binds[i] > 0
                 && InputConstants.isKeyDown(mc.getWindow(), binds[i]);
             if (down && !held[i] && mc.screen == null) {
-                enabled ^= 1L << i;
+                toggle(i);
                 save();
                 say("LimX: " + LimxMenu.NAMES[i] + (on(i) ? " вкл" : " выкл"));
             }

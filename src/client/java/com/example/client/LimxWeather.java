@@ -37,13 +37,7 @@ final class LimxWeather {
         mc.level.setRainLevel(weather == 1 || weather == 3 ? 1f : 0f);
         mc.level.setThunderLevel(weather == 3 ? 1f : 0f);
         if (weather == 2 && !mc.isPaused()) {
-            for (int i = 0; i < 12; i++) {
-                mc.level.addParticle(ParticleTypes.SNOWFLAKE,
-                    mc.player.getX() + (Math.random() - 0.5) * 24,
-                    mc.player.getY() + Math.random() * 10,
-                    mc.player.getZ() + (Math.random() - 0.5) * 24,
-                    0, -0.08, 0);
-            }
+            snow(mc);
             settle(mc);
         }
         if (set[28] > 0 && !mc.isPaused()) {
@@ -69,12 +63,48 @@ final class LimxWeather {
         }
     }
 
+    // how far the snow reaches, in blocks
+    private static double range(Minecraft mc) {
+        double view = mc.options.getEffectiveRenderDistance() * 16;
+        return set[36] == 0 ? view : set[36] == 1 ? Math.min(48, view) : 16;
+    }
+
+    // particleEngine has no 32 block limit, unlike level.addParticle
+    private static void snow(Minecraft mc) {
+        double range = range(mc);
+        double px = mc.player.getX(), py = mc.player.getY(),
+            pz = mc.player.getZ();
+        int near = 6 << set[29];                       // 6, 12, 24
+        int far = (int) ((range - 16) / 16 * (2 << set[29]));
+        for (int i = 0; i < near + Math.max(0, far); i++) {
+            // even by distance, so it stays thicker around the player
+            double dist = i < near ? Math.random() * 16
+                : 16 + Math.random() * (range - 16);
+            double angle = Math.random() * Math.PI * 2;
+            double x = px + Math.cos(angle) * dist;
+            double z = pz + Math.sin(angle) * dist;
+            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+            if (!mc.level.hasChunk(bx >> 4, bz >> 4)) continue;
+            // never under the ground, so far hills get snow too
+            double floor = Math.max(py - 6,
+                mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz));
+            var flake = mc.particleEngine.createParticle(
+                ParticleTypes.SNOWFLAKE, x, floor + 1 + Math.random() * 14, z,
+                0, -0.08, 0);
+            if (flake == null) continue;
+            flake.setLifetime(80 + (int) (Math.random() * 80));
+            // far flakes are bigger, otherwise they are not visible
+            if (dist > 16) flake.scale((float) Math.min(6, dist / 16));
+        }
+    }
+
     // flakes that stay for a while on the ground and on water
     private static void settle(Minecraft mc) {
-        int count = 2 << set[29];
+        int count = 4 << set[29];
+        double width = Math.min(64, range(mc) * 2);
         for (int i = 0; i < count; i++) {
-            double x = mc.player.getX() + (Math.random() - 0.5) * 20;
-            double z = mc.player.getZ() + (Math.random() - 0.5) * 20;
+            double x = mc.player.getX() + (Math.random() - 0.5) * width;
+            double z = mc.player.getZ() + (Math.random() - 0.5) * width;
             int top = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING,
                 (int) Math.floor(x), (int) Math.floor(z));
             if (Math.abs(top - mc.player.getY()) > 12) continue;

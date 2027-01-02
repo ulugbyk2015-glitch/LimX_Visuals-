@@ -42,7 +42,7 @@ public class ExampleModClient implements ClientModInitializer {
         EquipmentSlot.MAINHAND};
 
     static final int[] SET_MOD = {14, 14, 10, 8, 8, 15, 15, 15, 16, 16, 16,
-        27, 28, -1, -1, 33, 33, 33, 33, 33, 34, 34, 35, 35, 35, 35, 25, 35, 35, 35, 35, -1, -1, -1};
+        27, 28, -1, -1, 33, 33, 33, 33, 33, 34, 34, 35, 35, 35, 35, 25, 35, 35, 35, 35, -1, -1, -1, 38, 38, 35};
     static final String[] SET_NAME = {"Вид", "Густота", "Размер", "Длина",
         "Отступ", "Боссбар", "Таблица", "Эффекты", "Координаты", "Метки",
         "Таблица", "Интервал", "Интервал", "Снег", "Меч",
@@ -50,7 +50,8 @@ public class ExampleModClient implements ClientModInitializer {
         "Откуда", "Высота",
         "Погода", "Время", "Фильтр", "Виньетка", "Задержка",
         "Отражение", "Частицы", "Густота", "Сила фильтра",
-        "Размер меню", "Размер HUD", "Звуки меню"};
+        "Размер меню", "Размер HUD", "Звуки меню",
+        "Пустая рука", "Анимация", "Дальность"};
     static final String[][] SET_OPT = {
         {"Пыль", "Искры", "Сердца"}, {"Мало", "Средне", "Много"},
         {"Малый", "Средний", "Большой"}, {"3", "4", "6"}, {"2", "4", "6"},
@@ -73,10 +74,12 @@ public class ExampleModClient implements ClientModInitializer {
         {"Нет", "Светлячки", "Лепестки", "Пепел", "Звёзды"},
         {"Мало", "Средне", "Много"}, {"50%", "100%", "150%", "200%"},
         {"Крупное", "Обычное", "Мелкое"}, {"75%", "100%", "125%"},
-        {"выкл", "вкл"}};
+        {"выкл", "вкл"}, {"Видна", "Скрыта"},
+        {"Мягкая", "Обычная", "Сильная"},
+        {"Прорисовка", "48 бл.", "Рядом"}};
     static int[] set = {0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0,
         2, 2, 2, 3, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1,
-        0, 1, 1};
+        0, 1, 1, 0, 1, 0};
 
     record Mark(int x, int y, int z, String name, String place) {}
 
@@ -92,6 +95,13 @@ public class ExampleModClient implements ClientModInitializer {
 
     static boolean on(int i) {
         return (enabled & (1L << i)) != 0;
+    }
+
+    // Better Hands and the hand customisation replace each other
+    static void toggle(int i) {
+        enabled ^= 1L << i;
+        if (on(i) && i == 38) enabled &= ~(1L << 33);
+        if (on(i) && i == 33) enabled &= ~(1L << 38);
     }
 
     static boolean streamer(int setting) {
