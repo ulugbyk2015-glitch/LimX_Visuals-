@@ -32,7 +32,7 @@ public abstract class HandMixin {
             @Local(argsOnly = true) SubmitNodeCollector collector,
             @Local(argsOnly = true, ordinal = 0) int light) {
         pose.pushPose();
-        LimxHands.apply(pose, hand, attack);
+        LimxHands.apply(pose, hand, stack, attack, equip);
         HumanoidArm arm = LimxHands.arm(player, hand, stack);
         if (arm == null) return;
         pose.pushPose();

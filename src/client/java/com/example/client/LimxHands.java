@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.BowItem;
@@ -42,31 +43,115 @@ public final class LimxHands {
         breath += dt * 1.7f;
     }
 
+    // sword combo: every quick hit in a row looks different
+    private static float lastAttack = 0;
+    private static long lastHit = 0;
+    private static int combo = 0;
+
+    private static void count(LocalPlayer player, float attack) {
+        boolean started = attack > 0
+            && (lastAttack == 0 || attack < lastAttack - 0.3f);
+        lastAttack = attack;
+        if (!started) return;
+        long now = System.nanoTime();
+        boolean jump = !player.onGround() && !player.isInWater()
+            && player.getDeltaMovement().y < 0;
+        if (jump) combo = 3;
+        else combo = now - lastHit < 1_200_000_000L ? (combo + 1) % 3 : 0;
+        lastHit = now;
+    }
+
+    // turns around the place where the hand is, not around the eyes
+    private static void turn(PoseStack pose, float side, float x, float y,
+            float z) {
+        float px = side * 0.56f, py = -0.52f, pz = -0.72f;
+        pose.translate(px, py, pz);
+        pose.mulPose(Axis.YP.rotationDegrees(side * y));
+        pose.mulPose(Axis.XP.rotationDegrees(x));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * z));
+        pose.translate(-px, -py, -pz);
+    }
+
+    private static void strike(PoseStack pose, float side, ItemStack stack,
+            float attack, float k) {
+        float w = (float) Math.sin(Math.sqrt(attack) * Math.PI);
+        // first a short lift back, then the blow
+        float chop = (float) Math.sin(attack * Math.PI * 2);
+        if (stack.is(ItemTags.SWORDS)) {
+            switch (combo) {
+                case 0 -> {                                   // slash
+                    pose.translate(-side * 0.32f * w * k, 0, -0.12f * w * k);
+                    turn(pose, side, -10 * w * k, 25 * w * k, 40 * w * k);
+                }
+                case 1 -> {                                   // backhand
+                    pose.translate(-side * 0.18f * w * k, 0.1f * w * k, 0);
+                    turn(pose, side, 0, -35 * w * k, -55 * w * k);
+                }
+                case 2 -> {                                   // thrust
+                    pose.translate(-side * 0.2f * w * k, 0.08f * w * k,
+                        -0.42f * w * k);
+                    turn(pose, side, -40 * w * k, 0, 0);
+                }
+                default -> {                                  // jump attack
+                    pose.translate(-side * 0.22f * w * k, 0.16f * chop * k,
+                        -0.15f * w * k);
+                    turn(pose, side, (35 * chop - 30 * w) * k, 0, 15 * w * k);
+                }
+            }
+        } else if (stack.is(ItemTags.AXES)) {
+            pose.translate(-side * 0.1f * w * k, 0.14f * chop * k, 0);
+            turn(pose, side, (38 * chop - 20 * w) * k, 0, 18 * w * k);
+        } else if (stack.is(ItemTags.PICKAXES)) {
+            pose.translate(0, 0.07f * chop * k, -0.1f * w * k);
+            turn(pose, side, (26 * chop - 18 * w) * k, 0, 0);
+        } else if (stack.is(ItemTags.HOES)) {
+            pose.translate(-side * 0.06f * w * k, -0.05f * w * k,
+                0.22f * chop * k);
+            turn(pose, side, -28 * w * k, 0, 0);
+        } else if (stack.is(ItemTags.SHOVELS)) {
+            pose.translate(0, -0.12f * w * k, -0.2f * w * k);
+            turn(pose, side, (20 * chop - 30 * w) * k, 15 * w * k, 0);
+        } else {                                              // punch
+            pose.translate(-side * 0.07f * w * k, 0.03f * w * k,
+                -0.24f * w * k);
+            turn(pose, side, -16 * w * k, 0, 11 * w * k);
+        }
+    }
+
     private static void better(PoseStack pose, InteractionHand hand,
-            float attack) {
+            ItemStack stack, float attack, float equip) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
         update(player);
         float k = STRENGTH[set[35]];
-        float side = (hand == InteractionHand.MAIN_HAND)
-            == (player.getMainArm() == HumanoidArm.RIGHT) ? 1 : -1;
+        boolean main = hand == InteractionHand.MAIN_HAND;
+        if (main) count(player, attack);
+        float side = main == (player.getMainArm() == HumanoidArm.RIGHT)
+            ? 1 : -1;
 
-        // breathing, steps (hands move in turn) and jumping
-        float step = (float) Math.sin(phase) * side * walk;
-        pose.translate(0.012f * step * k,
-            ((float) Math.sin(breath + side) * 0.008f
-                + Math.abs(step) * 0.035f - fall * 0.09f) * k,
-            0.05f * step * k);
+        if (player.isSwimming()) {
+            // breaststroke: both arms reach forward and sweep aside
+            float s = (float) Math.sin(breath * 2.4f);
+            float c = (float) Math.cos(breath * 2.4f);
+            pose.translate(side * (0.08f + 0.2f * s) * k, 0.06f * c * k,
+                -0.25f * c * k);
+            turn(pose, side, -8 * c * k, -22 * s * k, -14 * s * k);
+        } else {
+            // breathing, steps (hands move in turn) and jumping
+            float step = (float) Math.sin(phase) * side * walk;
+            // empty arms swing wider when running
+            float pump = stack.isEmpty() ? run : 0;
+            pose.translate(0.012f * step * k,
+                ((float) Math.sin(breath + side) * 0.008f
+                    + Math.abs(step) * 0.035f - fall * 0.09f) * k,
+                (0.05f + 0.12f * pump) * step * k);
+            turn(pose, side, (-9 * run + 14 * pump * step) * k, 0,
+                5 * run * k);
+        }
 
-        // punch and sprint, turned around the hand itself
-        float wave = (float) Math.sin(Math.sqrt(attack) * Math.PI);
-        pose.translate(-side * 0.07f * wave * k, 0.03f * wave * k,
-            -0.22f * wave * k);
-        float px = side * 0.56f, py = -0.52f, pz = -0.72f;
-        pose.translate(px, py, pz);
-        pose.mulPose(Axis.XP.rotationDegrees((-16 * wave - 9 * run) * k));
-        pose.mulPose(Axis.ZP.rotationDegrees(side * (11 * wave + 5 * run) * k));
-        pose.translate(-px, -py, -pz);
+        // a new item is turned into the hand, not just raised
+        turn(pose, side, -35 * equip * k, 20 * equip * k, 28 * equip * k);
+        if (attack > 0) strike(pose, side, stack, attack, k);
     }
 
     /** Which arm to draw for this hand in Better Hands, or null. */
@@ -87,9 +172,10 @@ public final class LimxHands {
         return main ? player.getMainArm() : player.getMainArm().getOpposite();
     }
 
-    public static void apply(PoseStack pose, InteractionHand hand, float attack) {
+    public static void apply(PoseStack pose, InteractionHand hand,
+            ItemStack stack, float attack, float equip) {
         if (on(38)) {
-            better(pose, hand, attack);
+            better(pose, hand, stack, attack, equip);
             return;
         }
         if (!on(33)) return;
