@@ -16,6 +16,7 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ShieldItem;
 
 /** First person hand position, size and swing style. Purely visual. */
@@ -28,6 +29,13 @@ public final class LimxHands {
     private static long last = 0;
     private static float dt, walk, fall, run, swim, phase, breath;
     private static final float[] raise = new float[2];
+
+    private static float look = 1, drop = 0;
+
+    /** Starts turning the item in front of the eyes. */
+    static void inspect() {
+        look = 0;
+    }
 
     private static float ease(float from, float to, float speed) {
         return from + (to - from) * (1 - (float) Math.exp(-speed * dt));
@@ -51,6 +59,7 @@ public final class LimxHands {
         phase += dt * (8 + 4 * run);
         breath += dt * 1.7f;
         if (time < 1) time = Math.min(1, time + dt / LENGTH);
+        if (look < 1) look = Math.min(1, look + dt / 2.6f);
     }
 
     // sword combo: every quick hit in a row looks different
@@ -72,6 +81,7 @@ public final class LimxHands {
         else combo = now - lastHit < 1_200_000_000L ? (combo + 1) % 3 : 0;
         lastHit = now;
         time = 0;
+        look = 1; // a hit stops the inspection
     }
 
     // turns around the place where the hand is, not around the eyes
@@ -173,6 +183,14 @@ public final class LimxHands {
         // a new item is turned into the hand, not just raised
         turn(pose, side, -30 * equip * k, 16 * equip * k, 22 * equip * k);
         if (main && time < 1) strike(pose, side, stack, time, k);
+        if (main && look < 1) {
+            // in, show one side, then the other, and back
+            float f = Math.min(1, Math.min(look, 1 - look) * 5);
+            f = f * f * (3 - 2 * f);
+            float sweep = (float) Math.sin(look * Math.PI * 2);
+            pose.translate(-side * 0.24f * f, 0.14f * f, 0.04f * f);
+            turn(pose, side, -12 * f, 70 * sweep * f, 22 * f);
+        }
     }
 
     /** Called before a hand is drawn: updates the timers. */
@@ -241,6 +259,77 @@ public final class LimxHands {
         pose.translate(-tx, -ty, -tz);
     }
 
+    // the editor is package private, the mixin reaches it through here
+    public static void editItem(PoseStack pose, InteractionHand hand) {
+        LimxEditor.item(pose, hand);
+    }
+
+    public static void editArm(PoseStack pose, InteractionHand hand) {
+        LimxEditor.arm(pose, hand);
+    }
+
+    /**
+     * Arms that vanilla never draws. Each is {right or left, x, y, z of the
+     * hand, turn, tilt}.
+     */
+    public static float[][] extra(AbstractClientPlayer player, ItemStack stack,
+            float partialTick) {
+        if (!on(38) || player.isInvisible() || player.isScoping()
+                || !player.getOffhandItem().isEmpty()) return new float[0][];
+        float main = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+        if (stack.is(Items.FLINT_AND_STEEL) && time < 1) {
+            // the other hand comes to strike the spark
+            float f = (float) Math.sin(Math.PI * time);
+            return new float[][] {{-main, main * 0.34f * f,
+                -1.1f + 0.55f * f, -0.7f - 0.12f * f, -main * 55, 0}};
+        }
+        if (player.isUsingItem()
+                && player.getUsedItemHand() == InteractionHand.MAIN_HAND
+                && (stack.getItem() instanceof BowItem
+                    || stack.getItem() instanceof CrossbowItem)) {
+            // the other hand pulls the string
+            float used = stack.getUseDuration(player)
+                - player.getUseItemRemainingTicks() + partialTick;
+            float come = Math.min(1, used / 6);
+            float pull = Math.min(1, used / 20);
+            return new float[][] {{-main, main * 0.5f * come,
+                -0.9f + 0.72f * come, -0.74f + 0.12f * pull,
+                -main * 45, 0}};
+        }
+        return new float[0][];
+    }
+
+    /** Both hands hold on in a boat or a minecart, or null. */
+    public static float[][] riding(AbstractClientPlayer player) {
+        var vehicle = player.getVehicle();
+        if (!on(38) || vehicle == null || player.isInvisible()
+                || !player.getMainHandItem().isEmpty()
+                || !player.getOffhandItem().isEmpty()) return null;
+        String type = vehicle.getType().getDescriptionId();
+        boolean boat = type.contains("boat") || type.contains("raft");
+        if (!boat && !type.contains("minecart")) return null;
+        var options = Minecraft.getInstance().options;
+        float[][] arms = new float[2][];
+        // hands go up when the cart rushes down
+        drop = ease(drop, !boat && vehicle.getY() - vehicle.yo < -0.05
+            ? 1 : 0, 5);
+        for (int i = 0; i < 2; i++) {
+            float side = i == 0 ? 1 : -1;
+            float y = -0.45f, z = -0.88f;
+            // turning left is done with the right paddle, and back
+            boolean row = boat && (options.keyUp.isDown()
+                || options.keyDown.isDown()
+                || (i == 0 ? options.keyLeft : options.keyRight).isDown());
+            if (row) {
+                z += (float) Math.sin(phase * 0.6f) * 0.16f;
+                y += (float) Math.cos(phase * 0.6f) * 0.06f;
+            }
+            arms[i] = new float[] {side, side * 0.44f, y + 0.4f * drop, z,
+                side * 8, 45 * drop};
+        }
+        return arms;
+    }
+
     /** Which arm to draw for this hand in Better Hands, or null. */
     public static HumanoidArm arm(AbstractClientPlayer player,
             InteractionHand hand, ItemStack stack) {
@@ -249,12 +338,14 @@ public final class LimxHands {
         // maps, shields and crossbows are shown without an arm
         ItemStack held = player.getMainHandItem();
         if (held.has(DataComponents.MAP_ID)) return null;
-        if (stack.getItem() instanceof CrossbowItem
-                || stack.getItem() instanceof ShieldItem) return null;
+        if (stack.getItem() instanceof ShieldItem
+                || stack.getItem() instanceof CrossbowItem
+                    && CrossbowItem.isCharged(stack)) return null;
         if (player.isUsingItem()) {
             // of the item uses, the arm follows eating, drinking and the bow
             if (player.getUsedItemHand() == hand) {
-                if (!eats(stack) && !(stack.getItem() instanceof BowItem)) {
+                if (!eats(stack) && !(stack.getItem() instanceof BowItem)
+                        && !(stack.getItem() instanceof CrossbowItem)) {
                     return null;
                 }
             } else if (player.getUseItem().getItem() instanceof BowItem) {

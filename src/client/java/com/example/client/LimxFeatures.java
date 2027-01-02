@@ -36,6 +36,7 @@ final class LimxFeatures {
     static KeyMapping zoomKey;
     static KeyMapping swordKey;
     static KeyMapping joinKey;
+    static KeyMapping inspectKey;
     private static final int[] DELAYS = {60, 100, 200, 400};
     private static final String[] SWORDS = {"black", "red", "white", "blue"};
     // per-module toggle keys, 0 = not bound
@@ -85,6 +86,7 @@ final class LimxFeatures {
         zoomKey = bind("LimX: Zoom (держать)", none, category);
         swordKey = bind("LimX: следующий меч", none, category);
         joinKey = bind("LimX: зайти на гриф", none, category);
+        inspectKey = bind("LimX: осмотр предмета", GLFW.GLFW_KEY_I, category);
         var container = FabricLoader.getInstance().getModContainer("limx")
             .orElseThrow();
         for (String color : SWORDS) {
@@ -175,6 +177,7 @@ final class LimxFeatures {
     static void tick(Minecraft mc) {
         if (mc.player == null) return;
         if (fightTicks > 0) fightTicks--;
+        while (inspectKey.consumeClick()) LimxHands.inspect();
         while (swordKey.consumeClick()) {
             set[14] = (set[14] + 1) % SET_OPT[14].length;
             save();

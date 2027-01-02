@@ -482,6 +482,12 @@ class LimxMenu extends Screen {
                 for (int s = 0; s < SET_MOD.length; s++) {
                     if (SET_MOD[s] != mod) continue;
                     if (inside(mx, my, p[0], p[1] + 31 + row * 14, 118, 14)) {
+                        if (s == 37) {
+                            if (!on(38)) toggle(38);
+                            save();
+                            minecraft.setScreen(new LimxEditor(this));
+                            return true;
+                        }
                         int length = SET_OPT[s].length;
                         set[s] = (set[s] + (right ? length - 1 : 1)) % length;
                         save();
