@@ -32,11 +32,7 @@ public abstract class HandMixin {
         HumanoidArm arm = LimxHands.arm(player, hand, stack);
         if (arm != null) {
             pose.pushPose();
-            // under a held item the arm moves up to the handle
-            if (!stack.isEmpty()) {
-                float side = arm == HumanoidArm.RIGHT ? 1 : -1;
-                pose.translate(side * -0.155f, 0.08f, 0.36f);
-            }
+            LimxHands.place(pose, player, hand, stack, arm, partialTick);
             limx$arm(pose, collector, light, raised, swing, arm);
             pose.popPose();
         }

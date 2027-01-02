@@ -11,9 +11,12 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.ShieldItem;
 
 /** First person hand position, size and swing style. Purely visual. */
 public final class LimxHands {
@@ -141,7 +144,11 @@ public final class LimxHands {
             ? 1 : -1;
 
         // further from the camera, so the arm does not fill the screen
-        pose.translate(side * 0.12f, -0.06f, -0.22f);
+        // a shield keeps its normal place
+        if (!(stack.getItem() instanceof ShieldItem)) {
+            pose.translate(side * 0.12f, stack.isEmpty() ? -0.04f : 0.06f,
+                -0.22f);
+        }
 
         // breathing, steps (hands move in turn) and jumping
         float land = 1 - swim;
@@ -189,19 +196,71 @@ public final class LimxHands {
         return raise[i];
     }
 
+    private static boolean eats(ItemStack stack) {
+        var use = stack.getUseAnimation();
+        return use == ItemUseAnimation.EAT || use == ItemUseAnimation.DRINK;
+    }
+
+    /**
+     * Moves the arm behind the grip of the item and makes it thinner, so it
+     * does not cover what it holds. The numbers come from the vanilla item
+     * and arm transforms.
+     */
+    public static void place(PoseStack pose, AbstractClientPlayer player,
+            InteractionHand hand, ItemStack stack, HumanoidArm arm,
+            float partialTick) {
+        if (stack.isEmpty()) return;
+        float side = arm == HumanoidArm.RIGHT ? 1 : -1;
+        boolean using = player.isUsingItem() && player.getUsedItemHand() == hand;
+        float x = -0.074f, y = -0.02f, z = 0.4f, size = 0.7f;
+        if (stack.getItem() instanceof BowItem) {
+            x = using ? -0.325f : -0.1f;
+            y = using ? 0.37f : 0.18f;
+            z = using ? 0.578f : 0.46f;
+            size = using ? 0.6f : 0.65f;
+        } else if (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES)
+                || stack.is(ItemTags.PICKAXES) || stack.is(ItemTags.HOES)
+                || stack.is(ItemTags.SHOVELS)
+                || stack.getItem() instanceof BlockItem) {
+            y = -0.111f;
+            z = 0.338f;
+        } else if (using && eats(stack)) {
+            // the food goes to the mouth and the hand goes with it
+            float left = player.getUseItemRemainingTicks() - partialTick + 1;
+            float t = Math.max(0, Math.min(1,
+                left / stack.getUseDuration(player)));
+            float f = 1 - (float) Math.pow(t, 27);
+            x += (-0.69f - x) * f;
+            y += (-0.07f - y) * f;
+            z += (0.31f - z) * f;
+        }
+        // the far end of the vanilla arm, scaling keeps it in place
+        float tx = side * 0.735f, ty = -0.479f, tz = -1.138f;
+        pose.translate(side * x + tx, y + ty, z + tz);
+        pose.scale(size, size, size);
+        pose.translate(-tx, -ty, -tz);
+    }
+
     /** Which arm to draw for this hand in Better Hands, or null. */
     public static HumanoidArm arm(AbstractClientPlayer player,
             InteractionHand hand, ItemStack stack) {
         if (!on(38) || player.isInvisible() || player.isScoping()) return null;
         boolean main = hand == InteractionHand.MAIN_HAND;
-        // maps, crossbows and items in use have their own vanilla poses
+        // maps, shields and crossbows are shown without an arm
         ItemStack held = player.getMainHandItem();
         if (held.has(DataComponents.MAP_ID)) return null;
-        if (player.isUsingItem() && (player.getUsedItemHand() == hand
-                || player.getUseItem().getItem() instanceof BowItem)) {
-            return null;
+        if (stack.getItem() instanceof CrossbowItem
+                || stack.getItem() instanceof ShieldItem) return null;
+        if (player.isUsingItem()) {
+            // of the item uses, the arm follows eating, drinking and the bow
+            if (player.getUsedItemHand() == hand) {
+                if (!eats(stack) && !(stack.getItem() instanceof BowItem)) {
+                    return null;
+                }
+            } else if (player.getUseItem().getItem() instanceof BowItem) {
+                return null;
+            }
         }
-        if (stack.getItem() instanceof CrossbowItem) return null;
         // vanilla already draws the empty main hand
         if (stack.isEmpty() && (main || set[34] == 0)) return null;
         return main ? player.getMainArm() : player.getMainArm().getOpposite();
