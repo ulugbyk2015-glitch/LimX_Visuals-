@@ -32,5 +32,5 @@ jobs:
       - name: probe renderer signatures
         run: |
           jar=$(find ~/.gradle .gradle -name '*.jar' -path '*minecraft*' ! -name '*sources*' | while read j; do unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/renderer/LevelRenderer.class' && echo "$j"; done | head -1)
-          out=$( { javap -p -c -classpath "$jar" net.minecraft.client.renderer.LevelRenderer | awk '/prepareChunkRenders\(/{f=1} f' | sed -n '1,400p' | grep -E 'prepareChunkRenders|ChunkSectionInfo|getRenderOrigin|getVisibility|BlockPos.get'; javap -p -classpath "$jar" 'net.minecraft.client.renderer.DynamicUniforms$ChunkSectionInfo'; javap -p -classpath "$jar" 'net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection' | grep -E 'Origin|Visib|SectionNode|long'; } | head -60 )
+          out=$( { javap -p -classpath "$jar" net.minecraft.client.renderer.ItemInHandRenderer | grep -E 'renderPlayerArm|renderArmWithItem|renderHandsWithItems'; javap -p -classpath "$jar" net.minecraft.client.particle.Particle | grep -E 'scale|setLifetime|gravity'; javap -p -classpath "$jar" net.minecraft.client.particle.SingleQuadParticle | grep -E 'scale'; javap -p -classpath "$jar" net.minecraft.client.Options | grep -E 'RenderDistance'; } )
           echo "::notice title=probe::${out//$'\n'/%0A}"
